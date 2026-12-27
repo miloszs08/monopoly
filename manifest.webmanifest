@@ -1,0 +1,20 @@
+{
+  "name": "Mono Hybryda",
+  "short_name": "Mono Hybryda",
+  "description": "Telefon jako bank i sędzia hybrydowej gry planszowej. Skanuj karty QR, przykładaj kartę gracza i graj bez gotówki.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4EEDF",
+  "theme_color": "#17352E",
+  "icons": [
+    {
+      "src": "./assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

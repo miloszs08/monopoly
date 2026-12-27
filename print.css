@@ -1,0 +1,1141 @@
+/* ==========================================================================
+   WIDOK DRUKOWANIA — podgląd na ekranie i arkusz A4
+   ========================================================================== */
+
+.print-view {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px 18px 64px;
+}
+
+.print-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.print-bar__title {
+  flex: 1 1 220px;
+  text-align: center;
+  min-width: 0;
+}
+
+.print-bar__title .eyebrow {
+  margin-bottom: 5px;
+}
+
+.print-bar__title h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+
+.print-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.print-tab {
+  appearance: none;
+  border: 1px solid rgba(23, 53, 46, 0.16);
+  background: rgba(255, 253, 247, 0.72);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 16px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease, border-color 160ms ease;
+}
+
+.print-tab small {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.print-tab:hover {
+  border-color: rgba(23, 53, 46, 0.4);
+  transform: translateY(-1px);
+}
+
+.print-tab.is-active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.print-tab.is-active small {
+  color: rgba(244, 238, 223, 0.68);
+}
+
+.print-help {
+  max-width: 760px;
+  margin: 0 auto 24px;
+  text-align: center;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.print-help strong {
+  color: var(--ink);
+}
+
+.print-doc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.print-foot {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+/* --- Podgląd kartek na ekranie ------------------------------------------- */
+
+.paper-wrap {
+  position: relative;
+  width: 100%;
+  margin: 0 auto 28px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 22px 48px -22px rgba(23, 53, 46, 0.42), 0 2px 6px rgba(23, 53, 46, 0.1);
+}
+
+.paper-wrap--landscape {
+  max-width: 1040px;
+  aspect-ratio: 297 / 210;
+}
+
+.paper-wrap--portrait {
+  max-width: 760px;
+  aspect-ratio: 210 / 297;
+}
+
+.paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  overflow: hidden;
+  background: #ffffff;
+  color: #17352e;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.paper *,
+.paper *::before,
+.paper *::after {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+}
+
+.sheet--board {
+  width: 297mm;
+  height: 210mm;
+  background: #ffffff;
+}
+
+.sheet--cards,
+.sheet--players {
+  width: 210mm;
+  height: 297mm;
+  background: #ffffff;
+}
+
+/* --- Plansza: 4 arkusze A4 poziomo --------------------------------------- */
+
+.sheet__meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2.4mm;
+  display: flex;
+  justify-content: center;
+  gap: 4mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 6.2pt;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #17352e;
+  white-space: nowrap;
+}
+
+.sheet__meta span + span {
+  color: #6b7771;
+}
+
+.sheet__hint {
+  position: absolute;
+  left: 16mm;
+  right: 16mm;
+  bottom: 8mm;
+  text-align: center;
+  font-size: 6.8pt;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #5f6d67;
+}
+
+.sheet__content {
+  position: absolute;
+}
+
+.crops {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.crop {
+  position: absolute;
+  width: 3.6mm;
+  height: 3.6mm;
+  box-sizing: border-box;
+  border: 0 solid #17352e;
+}
+
+.crop--tl {
+  left: calc(var(--cx) - 3.6mm);
+  top: calc(var(--cy) - 3.6mm);
+  border-right-width: 0.25mm;
+  border-bottom-width: 0.25mm;
+}
+
+.crop--tr {
+  left: calc(var(--cx) + var(--cw));
+  top: calc(var(--cy) - 3.6mm);
+  border-left-width: 0.25mm;
+  border-bottom-width: 0.25mm;
+}
+
+.crop--bl {
+  left: calc(var(--cx) - 3.6mm);
+  top: calc(var(--cy) + var(--ch));
+  border-right-width: 0.25mm;
+  border-top-width: 0.25mm;
+}
+
+.crop--br {
+  left: calc(var(--cx) + var(--cw));
+  top: calc(var(--cy) + var(--ch));
+  border-left-width: 0.25mm;
+  border-top-width: 0.25mm;
+}
+
+/* Pojedyncze pole planszy */
+
+.bcell {
+  position: absolute;
+  width: 47mm;
+  height: 32mm;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 0.25mm solid #17352e;
+  background: #fffdf7;
+}
+
+.bcell--go,
+.bcell--jail,
+.bcell--freeparking,
+.bcell--gotojail,
+.bcell--chance,
+.bcell--community,
+.bcell--tax {
+  background: var(--ftint);
+}
+
+.bcell__inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bcell--portrait .bcell__inner {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 31.5mm;
+  height: 46.5mm;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.bcell--rotm90 .bcell__inner {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.bcell--rot180 .bcell__inner {
+  transform: rotate(180deg);
+}
+
+.bcell__strip {
+  flex: 0 0 3.4mm;
+  height: 3.4mm;
+  background: var(--fc);
+}
+
+.bcell__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35mm;
+  padding: 0.6mm 1.1mm 0.7mm;
+  box-sizing: border-box;
+}
+
+.bcell__name {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7mm;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 6.6pt;
+  font-weight: 750;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  text-align: center;
+  color: #17352e;
+}
+
+.bcell--portrait .bcell__name {
+  font-size: 6.9pt;
+}
+
+.bcell__ic {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.bcell__ic svg {
+  width: 2.8mm;
+  height: 2.8mm;
+  stroke-width: 2.1;
+}
+
+.bcell__qr {
+  flex: 0 0 auto;
+  width: 17mm;
+  height: 17mm;
+  background: #ffffff;
+}
+
+.bcell--portrait .bcell__qr {
+  width: 19mm;
+  height: 19mm;
+}
+
+.bcell__qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bcell__foot {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1mm;
+  font-size: 5.8pt;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  color: #17352e;
+}
+
+.bcell__foot b {
+  font-family: 'DM Mono', monospace;
+  font-size: 5.7pt;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* Środek planszy — każdy arkusz ma własny panel */
+
+.center-art {
+  position: absolute;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 0.25mm solid #17352e;
+}
+
+.center-art--brand {
+  background: #17352e;
+  color: #f4eedf;
+}
+
+.center-art--gold {
+  background: #f0c33c;
+  color: #17352e;
+}
+
+.center-art--mint {
+  background: #cfe5d8;
+  color: #17352e;
+}
+
+.center-art--coral {
+  background: #f0543a;
+  color: #fff7ec;
+}
+
+.center-art__dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(currentColor 0.2mm, transparent 0.22mm);
+  background-size: 4.2mm 4.2mm;
+  opacity: 0.13;
+}
+
+.center-art__content {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2mm;
+  padding: 8mm 9mm;
+  box-sizing: border-box;
+}
+
+.center-art__kicker {
+  font-family: 'DM Mono', monospace;
+  font-size: 6.8pt;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.center-art__icon {
+  width: 17mm;
+  height: 17mm;
+  margin: 0.8mm 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.center-art--mint .center-art__icon {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.center-art__icon svg {
+  width: 8mm;
+  height: 8mm;
+  stroke-width: 1.7;
+}
+
+.center-art__title {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 37pt;
+  font-weight: 800;
+  line-height: 0.89;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.center-art__title span {
+  color: #f0c33c;
+}
+
+.center-art__text {
+  max-width: 78mm;
+  font-size: 8pt;
+  font-weight: 600;
+  line-height: 1.28;
+  opacity: 0.93;
+}
+
+/* --- Karty pól ------------------------------------------------------------ */
+
+.sheet__cards-head {
+  position: absolute;
+  left: 10.5mm;
+  right: 10.5mm;
+  top: 6mm;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 6.4pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5f6d67;
+}
+
+.sheet__cards-head strong {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 10pt;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #17352e;
+}
+
+.sheet__page-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5mm;
+  text-align: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 6pt;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7c8781;
+}
+
+.cards-grid {
+  position: absolute;
+  left: 10.5mm;
+  top: 16.5mm;
+  width: 189mm;
+  display: grid;
+  grid-template-columns: repeat(3, 63mm);
+  grid-auto-rows: 88mm;
+}
+
+.fcard-cut {
+  width: 63mm;
+  height: 88mm;
+  padding: 1mm;
+  box-sizing: border-box;
+  border: 0.25mm dashed #a9a395;
+  background: #ffffff;
+}
+
+.fcard {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 2.4mm;
+  border: 0.25mm solid rgba(23, 53, 46, 0.25);
+  background: #fffdf7;
+}
+
+.fcard__inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.fcard__head {
+  flex: 0 0 auto;
+  padding: 2.1mm 2.5mm 2mm;
+  background: var(--fc);
+  color: var(--ft);
+}
+
+.fcard__kicker {
+  margin-bottom: 0.7mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 5.4pt;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.fcard__name {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 13.8pt;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+.fcard__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5mm 2.5mm 0;
+  background: linear-gradient(to bottom, var(--ftint) 0%, #fffdf7 72%);
+}
+
+.fc-rents {
+  display: flex;
+  flex-direction: column;
+}
+
+.fc-rent {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2mm;
+  padding: 0.42mm 0;
+  border-bottom: 0.15mm dotted rgba(23, 53, 46, 0.24);
+  font-size: 6.3pt;
+  line-height: 1.1;
+  color: #3d4e47;
+}
+
+.fc-rent:last-child {
+  border-bottom: 0;
+}
+
+.fc-rent:first-child {
+  color: #17352e;
+  font-weight: 700;
+}
+
+.fc-rent b {
+  font-family: 'DM Mono', monospace;
+  font-size: 6.7pt;
+  font-weight: 500;
+  color: #17352e;
+  white-space: nowrap;
+}
+
+.fc-meta {
+  display: flex;
+  gap: 1.4mm;
+  margin-top: 1.2mm;
+}
+
+.fc-meta div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2mm;
+  padding: 0.85mm 1.2mm;
+  border: 0.2mm solid rgba(23, 53, 46, 0.16);
+  border-radius: 1.2mm;
+  background: rgba(255, 253, 247, 0.86);
+}
+
+.fc-meta--single div {
+  flex: 0 0 27mm;
+}
+
+.fc-meta span {
+  font-family: 'DM Mono', monospace;
+  font-size: 4.6pt;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #65736d;
+}
+
+.fc-meta b {
+  font-family: 'DM Mono', monospace;
+  font-size: 6.3pt;
+  font-weight: 500;
+  color: #17352e;
+}
+
+.fc-special {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.3mm;
+}
+
+.fc-special__big {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 13.2pt;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+.fc-special p {
+  margin: 0;
+  font-size: 6.9pt;
+  font-weight: 500;
+  line-height: 1.34;
+  color: #34463f;
+}
+
+.fc-special__icon,
+.fc-utility__icon {
+  width: 9.5mm;
+  height: 9.5mm;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(23, 53, 46, 0.09);
+}
+
+.fc-special__icon svg,
+.fc-utility__icon svg {
+  width: 5mm;
+  height: 5mm;
+  stroke-width: 1.9;
+}
+
+.fc-utility {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1mm;
+}
+
+.fc-utility__rule {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5mm;
+  padding-bottom: 0.4mm;
+  border-bottom: 0.15mm dotted rgba(23, 53, 46, 0.24);
+  font-size: 6.4pt;
+  color: #3d4e47;
+}
+
+.fc-utility__rule b {
+  font-family: 'DM Mono', monospace;
+  font-size: 6.5pt;
+  font-weight: 500;
+  color: #17352e;
+  text-align: right;
+}
+
+.fc-utility p {
+  margin: 0.5mm 0 0;
+  font-size: 5.7pt;
+  font-weight: 500;
+  line-height: 1.28;
+  color: #62706a;
+}
+
+.fcard__qrrow {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2.2mm;
+  padding: 1.1mm 2.5mm 2.2mm;
+  background: #fffdf7;
+}
+
+.fcard__qr {
+  flex: 0 0 auto;
+  width: 24mm;
+  height: 24mm;
+  padding: 0.7mm;
+  box-sizing: border-box;
+  border: 0.2mm solid rgba(23, 53, 46, 0.18);
+  border-radius: 1.5mm;
+  background: #ffffff;
+}
+
+.fcard__qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fcard__qrnote {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9mm;
+  min-width: 0;
+}
+
+.fcard__qrnote strong {
+  font-family: 'DM Mono', monospace;
+  font-size: 11.5pt;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #17352e;
+}
+
+.fcard__qrnote span {
+  font-size: 5.8pt;
+  font-weight: 500;
+  line-height: 1.26;
+  color: #5c6a64;
+}
+
+/* --- Karty graczy --------------------------------------------------------- */
+
+.pcards-head {
+  position: absolute;
+  left: 19.4mm;
+  right: 19.4mm;
+  top: 12mm;
+}
+
+.pcards-head__kicker {
+  margin-bottom: 1.8mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 6.4pt;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #5f6d67;
+}
+
+.pcards-head h1 {
+  margin: 0 0 1.6mm;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 25pt;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: #17352e;
+}
+
+.pcards-head p {
+  margin: 0;
+  font-size: 8.2pt;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #43524c;
+}
+
+.pcards-grid {
+  position: absolute;
+  left: 19.4mm;
+  top: 37mm;
+  width: 171.2mm;
+  display: grid;
+  grid-template-columns: repeat(2, 85.6mm);
+  grid-auto-rows: 54mm;
+  gap: 8mm;
+}
+
+.pcard-cut {
+  width: 85.6mm;
+  height: 54mm;
+  padding: 0.8mm;
+  box-sizing: border-box;
+  border: 0.25mm dashed #9c978b;
+  background: #ffffff;
+}
+
+.pcard {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 3.2mm;
+  background: #17352e;
+  color: #f6f0e2;
+}
+
+.pcard::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1.5mm;
+  background: var(--accent);
+  z-index: 2;
+}
+
+.pcard__glow {
+  position: absolute;
+  right: -22mm;
+  top: -28mm;
+  width: 70mm;
+  height: 70mm;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+  opacity: 0.42;
+}
+
+.pcard__top {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2mm;
+  padding: 3mm 4mm 0 4.8mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 5.2pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pcard__brand {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pcard__brand b {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.pcard__kind {
+  padding: 0.6mm 1.7mm;
+  border: 0.2mm solid rgba(246, 240, 226, 0.28);
+  border-radius: 10mm;
+  font-size: 4.7pt;
+  color: rgba(246, 240, 226, 0.82);
+  white-space: nowrap;
+}
+
+.pcard__main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 4mm;
+  padding: 1.4mm 4mm 0 4.8mm;
+}
+
+.pcard__qr {
+  flex: 0 0 auto;
+  width: 27mm;
+  height: 27mm;
+  padding: 1.1mm;
+  box-sizing: border-box;
+  border-radius: 2.2mm;
+  background: #fffdf7;
+}
+
+.pcard__qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pcard__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.pcard__no {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 21pt;
+  font-weight: 800;
+  line-height: 0.88;
+  letter-spacing: -0.04em;
+  color: var(--accent);
+}
+
+.pcard__label {
+  margin-top: 1.1mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 4.7pt;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(246, 240, 226, 0.62);
+}
+
+.pcard__code {
+  font-family: 'DM Mono', monospace;
+  font-size: 13pt;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: #fffdf7;
+}
+
+.pcard__foot {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2mm;
+  padding: 1.2mm 4mm 3mm 4.8mm;
+  font-size: 4.9pt;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(246, 240, 226, 0.68);
+}
+
+.pcard__foot > span:first-child {
+  max-width: 39mm;
+}
+
+.pcard__name {
+  flex: 0 0 auto;
+  padding-bottom: 0.5mm;
+  border-bottom: 0.2mm solid rgba(246, 240, 226, 0.36);
+  color: rgba(246, 240, 226, 0.78);
+  white-space: nowrap;
+}
+
+.pcards-quick {
+  position: absolute;
+  left: 19.4mm;
+  top: 228mm;
+  width: 171.2mm;
+  box-sizing: border-box;
+  padding: 4mm 5mm 4.2mm;
+  border: 0.25mm solid rgba(23, 53, 46, 0.22);
+  border-radius: 3mm;
+  background: #f4eedf;
+}
+
+.pcards-quick h2 {
+  margin: 0 0 2mm;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 11pt;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #17352e;
+}
+
+.pcards-quick ol {
+  margin: 0;
+  padding-left: 5mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3mm;
+  font-size: 7.2pt;
+  font-weight: 500;
+  line-height: 1.36;
+  color: #34463f;
+}
+
+.pcards-quick li::marker {
+  font-family: 'DM Mono', monospace;
+  font-size: 7pt;
+  font-weight: 500;
+  color: #d64830;
+}
+
+.pcards-quick b {
+  font-weight: 700;
+  color: #17352e;
+}
+
+/* ==========================================================================
+   DRUK
+   ========================================================================== */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  @page board {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  @page cards {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .skip-link,
+  .topbar,
+  .toast-root,
+  #overlay-root,
+  .print-bar,
+  .print-tabs,
+  .print-help,
+  .print-foot {
+    display: none !important;
+  }
+
+  .print-view {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-doc {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .paper-wrap {
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .paper-wrap:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .paper {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+  }
+
+  .sheet--board {
+    page: board;
+    break-inside: avoid;
+  }
+
+  .sheet--cards,
+  .sheet--players {
+    page: cards;
+    break-inside: avoid;
+  }
+
+  .sheet__hint {
+    bottom: 8mm;
+  }
+}

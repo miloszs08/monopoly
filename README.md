@@ -1,0 +1,184 @@
+# MONO HYBRYDA
+
+Hybrydowa gra planszowa: fizyczna plansza i karty z kodami QR, a telefon jest wspólnym bankiem, sędzią i kostkami. Aplikacja jest w pełni statyczna (HTML, CSS, JavaScript), bez backendu i bez budowania.
+
+## Analiza pomysłu
+
+**Co robi telefon**
+
+- rzuca kośćmi i pilnuje kolejki,
+- zapisuje salda, właścicieli posesji, domy i hotele,
+- rozlicza zakupy, czynsze, podatki, karty i więzienie,
+- wykrywa bankructwo i kończy grę,
+- generuje karty QR, planszę i akcesoria do druku.
+
+**Dlaczego to działa**
+
+- Skanowanie karty pola lub gracza zastępuje większość klikania: „kupuję” to przyłożenie swojej karty, a „płacę” to przyłożenie karty płatnika.
+- Fizyczna plansza i pionki zostają na stole, więc gracze nadal widzą sytuację na żywo.
+- Jedna aplikacja prowadzi rozliczenia za wszystkich, więc nikt nie musi liczyć gotówki ani pilnować książeczki.
+
+**Decyzje projektowe**
+
+- **Jeden wspólny telefon na stół.** Prototyp nie synchronizuje wielu telefonów. To upraszcza grę i nie wymaga kont ani serwera.
+- **Karta QR + plan B.** Gdy kamera nie działa (brak HTTPS, brak zgody, słabe światło), kod można wpisać ręcznie albo wybrać zdjęcie QR z galerii.
+- **Własna plansza „MONO HYBRYDA”.** 40 pól, 22 nieruchomości, 4 dworce, 2 media, podatki, Szansa i Kasa Społeczna, waluta zł. Inspiracja klasycznym Monopoly, bez kopiowania nazw i szaty graficznej.
+- **Dane tylko na telefonie.** Stan gry i ustawienia są w `localStorage`, gra zapisuje się sama.
+- **Prototyp bez licytacji i ręcznych korekt salda.** Ważniejsze jest sprawdzenie głównego przepływu niż wszystkie wyjątki.
+
+**Ryzyka i ograniczenia**
+
+- Kamera w przeglądarce wymaga HTTPS lub `localhost`.
+- Aplikacja nie sprawdza, czy pionek naprawdę stoi na zeskanowanym polu. To działa na zaufanie przy stole.
+- QR to zwykły tekst (`MH1-F07`, `MH1-P1`). Kto zna kod, może go wpisać ręcznie.
+
+## Co działa
+
+- Ekran startowy, lobby z dodawaniem i usuwaniem graczy (2–6 osób), imiona, wybór kart.
+- Dodawanie gracza przez kamerę, zdjęcie QR albo kod ręczny (`P1`–`P6`).
+- Rzut dwiema kośćmi w aplikacji, dublet = dodatkowy rzut, trzeci dublet = więzienie.
+- Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`), odrzucanie złej karty z komunikatem.
+- Zakup posesji przez przyłożenie karty gracza, opcja „Nie kupuję”.
+- Automatyczny czynsz (z domami/hotelem, dworce i media), podatki i karty z opłatą — potwierdzane kartą płatnika.
+- Więzienie: dublet zwalnia od razu, bez dubletu wybór „zapłać 50 zł” albo „zostań”; trzecia nieudana próba wymusza kaucję.
+- Karty Szansa i Kasa Społeczna losowane w aplikacji (talie po 12 kart).
+- Bankructwo: dług wobec gracza przechodzi z gotówką i posesjami na właściciela, dług wobec banku wraca do banku. Gra kończy się, gdy zostaje jeden aktywny gracz.
+- Panel boczny: budowa/sprzedaż domów, hotel, zastaw i wykup zastawu, gracze, historia ruchów, dostęp do druku i zasad, nowa gra.
+- Pełna historia zdarzeń i podgląd planszy na żywo z pionkami, właścicielami i aktualnie skanowanym polem.
+- Wydruk: plansza (4 strony A4 poziomo), 40 kart pól (5 stron A4 pionowo), 6 kart graczy (1 strona A4 pionowo).
+
+## Jak uruchomić
+
+Wymagany jest Node.js 18+ (do wbudowanego serwera statycznego). Aplikacja nie ma zależności runtime.
+
+```bash
+npm start
+```
+
+Otwórz `http://127.0.0.1:4173`. Zatrzymanie serwera: `Ctrl+C`.
+
+Bez npm działa też:
+
+```bash
+node scripts/serve.mjs
+```
+
+Nie otwieraj `index.html` przez `file://` — moduły ES i skaner wymagają serwera HTTP.
+
+### Telefon w sieci lokalnej
+
+```bash
+HOST=0.0.0.0 npm start
+```
+
+W Windows PowerShell:
+
+```powershell
+$env:HOST = "0.0.0.0"; npm start
+```
+
+Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być zablokowana przez przeglądarkę — wtedy wpisz kod ręcznie albo wybierz zdjęcie QR. Pełna kamera działa na `localhost` lub przez HTTPS (np. po wdrożeniu na darmowy hosting).
+
+## Jak grać
+
+1. „Nowa gra” → dodaj graczy: zeskanuj kartę gracza (albo wpisz `P1`–`P6`) i podaj imię.
+2. „Rozpocznij grę”. Telefon pokazuje, kto rzuca.
+3. Rzuć kośćmi w aplikacji i przesuń pionek na planszy.
+4. Zeskanuj kartę pola, na którym stanął pionek.
+5. Jeśli pole jest wolne: przyłóż swoją kartę gracza, aby kupić, albo wybierz „Nie kupuję”.
+6. Jeśli pole należy do kogoś innego: niech płatnik przyłoży swoją kartę. Czynsz przejdzie automatycznie.
+7. Na własnym polu lub przed rzutem otwórz „Panel”, aby budować, sprzedawać i zastawiać.
+
+Standardowe kroki nie wymagają dodatkowego potwierdzania: skan karty jest potwierdzeniem. Panel służy tylko do rzeczy dodatkowych.
+
+## Karty QR i kody
+
+- Pola: `MH1-F00` … `MH1-F39` (ręcznie: `F0`–`F39` lub `F00`–`F39`).
+- Gracze: `MH1-P1` … `MH1-P6` (ręcznie: `P1`–`P6`).
+- Parser przyjmuje małe litery, `MH1-` i `MH1:`.
+- Karty są generowane w aplikacji lokalnie (biblioteka `qrcode-generator`), bez internetu.
+
+## Druk
+
+W aplikacji wybierz „Drukuj zestaw” (ekran startowy lub panel gry). Są trzy zakładki:
+
+| Zakładka | Format | Ilość | Uwagi |
+| --- | --- | --- | --- |
+| Plansza | 4 strony A4 poziomo | 1 plansza | Skala 100%, marginesy brak, po złożeniu 2 × 2: 51,7 × 35,2 cm |
+| Karty pól | 5 stron A4 pionowo | 40 kart | Skala 100%, marginesy brak, wyciąć po przerywanych liniach |
+| Karty graczy | 1 strona A4 pionowo | 6 kart | Skala 100%, marginesy brak, wyciąć po przerywanych liniach |
+
+W oknie drukowania włącz tło i grafiki oraz wyłącz nagłówki i stopki. Przycisk „Drukuj / PDF” otwiera systemowe okno druku. Na komputerze można też zapisać PDF.
+
+## Wdrożenie na darmowy hosting
+
+Aplikacja to zwykłe pliki statyczne. Wgraj na hosting obsługujący HTTPS (GitHub Pages, Netlify, Cloudflare Pages, Vercel itp.):
+
+```text
+index.html
+styles.css
+print.css
+manifest.webmanifest
+assets/
+src/
+vendor/
+```
+
+Pliki `tests/`, `scripts/`, `README.md`, `.gitignore` nie są potrzebne na hostingu. Wszystkie ścieżki są względne (`./`), więc projekt działa też w podkatalogu, np. na GitHub Pages. HTTPS daje dostęp do kamery w telefonie.
+
+## Struktura projektu
+
+```text
+index.html               punkt wejścia aplikacji
+styles.css               style interfejsu
+print.css                style podglądu i wydruku (A4, strony nazwane)
+manifest.webmanifest     manifest PWA
+src/main.js              interfejs, skaner, panel, routing ekranów
+src/game.js              logika gry (stan, akcje, rozliczenia, bankructwo)
+src/data.js              plansza, gracze, talie kart, formatowanie kwot
+src/codes.js             parser kodów QR
+src/qr.js                generowanie SVG kodów QR
+src/icons.js             ikony SVG
+src/print.js             generowanie arkuszy do druku
+scripts/serve.mjs        prosty serwer statyczny (bez zależności)
+vendor/                  lokalne biblioteki QR + ich licencje
+assets/fonts/            lokalne fonty + licencje OFL
+tests/game.test.mjs      21 testów logiki (Node test runner)
+```
+
+## Testy
+
+```bash
+npm test
+```
+
+Uruchamia 21 testów logiki gry: lobby, start, kości, dublet, więzienie, zakup, czynsz, podatki, karty, budowa, sprzedaż, zastaw, bankructwo i koniec gry.
+
+Testy przeglądarkowe (Playwright + Chrome) zostały wykonane podczas tworzenia prototypu: przepływ lobby → gra → skan → zakup → czynsz → bankructwo, więzienie, panel, modale, wydruk PDF (4 strony planszy poziom, 5 stron kart pól pion, 1 strona kart graczy pion) oraz układ na szerokościach 360, 390, 768 i 1440 px. Nie są dołączone do repozytorium, bo wymagają lokalnego Chrome i pakietu `playwright-core`.
+
+## Ograniczenia v1
+
+- Brak licytacji i ręcznych korekt salda.
+- Brak kart „wyjdź z więzienia”.
+- Brak sprzedaży posesji między graczami; jest zastaw i bankructwo.
+- Sprzedaż hotelu zwraca połowę kosztu budowy i przywraca 4 domy; sprzedaż domu zwraca połowę kosztu.
+- Bankructwo jest automatyczne: posesje przechodzi wierzyciel (dług wobec gracza) albo bank (dług wobec banku), bez aukcji.
+- Jeden wspólny telefon; brak synchronizacji wielu telefonów i brak kont użytkowników.
+- Stan gry jest w `localStorage` jednej przeglądarki. Wyczyszczenie danych strony usuwa zapis.
+- Kamera wymaga HTTPS lub `localhost`; bez niej zostaje kod ręczny albo zdjęcie QR.
+- Brak trybu offline (PWA nie buforuje plików).
+
+## Możliwe następne kroki
+
+- Synchronizacja kilku telefonów (np. przez pokój z kodem).
+- Licytacje i handel między graczami.
+- Karty „wyjdź z więzienia” i bardziej rozbudowane talie.
+- PWA z trybem offline i instalacją na ekranie głównym.
+- Statystyki, dźwięki i większe plansze tematyczne.
+
+## Licencje
+
+- `vendor/qrcode.js` — qrcode-generator (Kazuhiko Arase), licencja MIT. Pełny tekst: `vendor/licenses/qrcode-generator-LICENSE.txt`.
+- `vendor/html5-qrcode.min.js` — html5-qrcode (Minhaz / mebjas), licencja Apache-2.0. Pełny tekst: `vendor/licenses/html5-qrcode-LICENSE.txt`.
+- Fonty w `assets/fonts/` — Bricolage Grotesque, DM Sans, DM Mono z Google Fonts, licencja SIL Open Font License 1.1. Teksty: `assets/fonts/licenses/`.
+- Kod aplikacji i grafiki w tym prototypie są częścią projektu.
