@@ -1,12 +1,12 @@
 # MONO HYBRYDA
 
-Hybrydowa gra planszowa: fizyczna plansza i karty z kodami QR, a telefon jest wspólnym bankiem, sędzią i kostkami. Aplikacja jest w pełni statyczna (HTML, CSS, JavaScript), bez backendu i bez budowania.
+Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami QR, a telefon jest wspólnym bankiem i sędzią. Kostki są prawdziwe — gracze rzucają nimi na stole i wpisują wynik w telefonie. Aplikacja jest w pełni statyczna (HTML, CSS, JavaScript), bez backendu i bez budowania.
 
 ## Analiza pomysłu
 
 **Co robi telefon**
 
-- rzuca kośćmi i pilnuje kolejki,
+- zapisuje wynik rzutu prawdziwymi kostkami, wykrywa dublet i pilnuje kolejki,
 - zapisuje salda, właścicieli posesji, domy i hotele,
 - rozlicza zakupy, czynsze, podatki, karty i więzienie,
 - wykrywa bankructwo i kończy grę,
@@ -21,9 +21,9 @@ Hybrydowa gra planszowa: fizyczna plansza i karty z kodami QR, a telefon jest ws
 **Decyzje projektowe**
 
 - **Jeden wspólny telefon na stół.** Prototyp nie synchronizuje wielu telefonów. To upraszcza grę i nie wymaga kont ani serwera.
-- **Karta QR + plan B.** Gdy kamera nie działa (brak HTTPS, brak zgody, słabe światło), kod można wpisać ręcznie albo wybrać zdjęcie QR z galerii.
+- **Karta QR + plan B.** Na planszy są nazwy i ilustracje, a kody QR są tylko na kartach pól i kartach graczy. Gdy kamera nie działa (brak HTTPS, brak zgody, słabe światło), kod można wpisać ręcznie albo wybrać zdjęcie QR z galerii.
 - **Własna plansza „MONO HYBRYDA”.** 40 pól, 22 nieruchomości, 4 dworce, 2 media, podatki, Szansa i Kasa Społeczna, waluta zł. Inspiracja klasycznym Monopoly, bez kopiowania nazw i szaty graficznej.
-- **Dane tylko na telefonie.** Stan gry i ustawienia są w `localStorage`, gra zapisuje się sama.
+- **Dane tylko na telefonie.** Stan gry i ustawienia (także wybór kamery) są w `localStorage`, gra zapisuje się sama.
 - **Prototyp bez licytacji i ręcznych korekt salda.** Ważniejsze jest sprawdzenie głównego przepływu niż wszystkie wyjątki.
 
 **Ryzyka i ograniczenia**
@@ -36,7 +36,7 @@ Hybrydowa gra planszowa: fizyczna plansza i karty z kodami QR, a telefon jest ws
 
 - Ekran startowy, lobby z dodawaniem i usuwaniem graczy (2–6 osób), imiona, wybór kart.
 - Dodawanie gracza przez kamerę, zdjęcie QR albo kod ręczny (`P1`–`P6`).
-- Rzut dwiema kośćmi w aplikacji, dublet = dodatkowy rzut, trzeci dublet = więzienie.
+- Rzut prawdziwymi kostkami: gracz wybiera oba oczka w telefonie, a aplikacja sama wykrywa dublet (dodatkowy rzut), trzeci dublet (więzienie) i sumę dla mediów.
 - Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`), odrzucanie złej karty z komunikatem.
 - Zakup posesji przez przyłożenie karty gracza, opcja „Nie kupuję”.
 - Automatyczny czynsz (z domami/hotelem, dworce i media), podatki i karty z opłatą — potwierdzane kartą płatnika.
@@ -45,7 +45,8 @@ Hybrydowa gra planszowa: fizyczna plansza i karty z kodami QR, a telefon jest ws
 - Bankructwo: dług wobec gracza przechodzi z gotówką i posesjami na właściciela, dług wobec banku wraca do banku. Gra kończy się, gdy zostaje jeden aktywny gracz.
 - Panel boczny: budowa/sprzedaż domów, hotel, zastaw i wykup zastawu, gracze, historia ruchów, dostęp do druku i zasad, nowa gra.
 - Pełna historia zdarzeń i podgląd planszy na żywo z pionkami, właścicielami i aktualnie skanowanym polem.
-- Wydruk: plansza (4 strony A4 poziomo), 40 kart pól (5 stron A4 pionowo), 6 kart graczy (1 strona A4 pionowo).
+- Skaner QR: wybór kamery (przednia, tylna albo konkretna kamera wykryta w urządzeniu, np. kamera laptopa); wybór zapisuje się na urządzeniu.
+- Wydruk: plansza z ilustracjami i nazwami, bez kodów QR (4 strony A4 poziomo), 40 kart pól z kodami QR (5 stron A4 pionowo), 6 kart graczy z kodami QR (1 strona A4 pionowo).
 
 ## Jak uruchomić
 
@@ -55,7 +56,7 @@ Wymagany jest Node.js 18+ (do wbudowanego serwera statycznego). Aplikacja nie ma
 npm start
 ```
 
-Otwórz `http://127.0.0.1:4173`. Zatrzymanie serwera: `Ctrl+C`.
+Otwórz `http://127.0.0.1:4173`. Zatrzymanie serwera: `Ctrl+C`. Gdy port 4173 jest już zajęty, serwer to zgłosi i zakończy się bez błędu. Wtedy zamknij poprzedni serwer albo użyj innego portu: `PORT=4174 npm start` (w Windows PowerShell: `$env:PORT = "4174"; npm start`).
 
 Bez npm działa też:
 
@@ -83,7 +84,7 @@ Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być
 
 1. „Nowa gra” → dodaj graczy: zeskanuj kartę gracza (albo wpisz `P1`–`P6`) i podaj imię.
 2. „Rozpocznij grę”. Telefon pokazuje, kto rzuca.
-3. Rzuć kośćmi w aplikacji i przesuń pionek na planszy.
+3. Rzuć prawdziwymi kostkami na stole, wybierz oba oczka w telefonie i przesuń pionek na planszy.
 4. Zeskanuj kartę pola, na którym stanął pionek.
 5. Jeśli pole jest wolne: przyłóż swoją kartę gracza, aby kupić, albo wybierz „Nie kupuję”.
 6. Jeśli pole należy do kogoś innego: niech płatnik przyłoży swoją kartę. Czynsz przejdzie automatycznie.
@@ -91,7 +92,9 @@ Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być
 
 Standardowe kroki nie wymagają dodatkowego potwierdzania: skan karty jest potwierdzeniem. Panel służy tylko do rzeczy dodatkowych.
 
-## Karty QR i kody
+## Kody QR i kody
+
+Kody QR są tylko na kartach pól i kartach graczy. Plansza ma nazwy, ceny i ilustracje — bez kodów.
 
 - Pola: `MH1-F00` … `MH1-F39` (ręcznie: `F0`–`F39` lub `F00`–`F39`).
 - Gracze: `MH1-P1` … `MH1-P6` (ręcznie: `P1`–`P6`).
@@ -140,6 +143,7 @@ src/codes.js             parser kodów QR
 src/qr.js                generowanie SVG kodów QR
 src/icons.js             ikony SVG
 src/print.js             generowanie arkuszy do druku
+src/board-art.js         ilustracje SVG pól planszy do druku
 scripts/serve.mjs        prosty serwer statyczny (bez zależności)
 vendor/                  lokalne biblioteki QR + ich licencje
 assets/fonts/            lokalne fonty + licencje OFL
@@ -166,6 +170,7 @@ Testy przeglądarkowe (Playwright + Chrome) zostały wykonane podczas tworzenia 
 - Jeden wspólny telefon; brak synchronizacji wielu telefonów i brak kont użytkowników.
 - Stan gry jest w `localStorage` jednej przeglądarki. Wyczyszczenie danych strony usuwa zapis.
 - Kamera wymaga HTTPS lub `localhost`; bez niej zostaje kod ręczny albo zdjęcie QR.
+- Wybór kamery zależy od przeglądarki i urządzenia. Na telefonie działają przednia i tylna kamera; kamery laptopa widać na liście po pierwszym zezwoleniu na kamerę.
 - Brak trybu offline (PWA nie buforuje plików).
 
 ## Możliwe następne kroki

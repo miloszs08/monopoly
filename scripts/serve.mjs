@@ -64,6 +64,17 @@ const server = createServer(async (request, response) => {
   }
 });
 
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} jest już zajęty. Zamknij poprzedni serwer albo uruchom na innym porcie: PORT=4174 npm start`);
+  } else if (error.code === 'EACCES') {
+    console.error(`Brak dostępu do portu ${PORT}. Uruchom na innym porcie: PORT=4174 npm start`);
+  } else {
+    console.error(`Nie udało się uruchomić serwera: ${error.message}`);
+  }
+  process.exitCode = 1;
+});
+
 server.listen(PORT, HOST, () => {
   console.log(`Mono Hybryda działa pod adresem http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
   if (HOST === '0.0.0.0') {

@@ -1662,6 +1662,103 @@ button.brand {
   gap: 8px;
 }
 
+.dice-input {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(244, 238, 223, 0.14);
+  border-radius: 20px;
+  background: rgba(244, 238, 223, 0.08);
+}
+
+.dice-input__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dice-input__label {
+  flex: 0 0 48px;
+  font-family: var(--font-mono);
+  font-size: 0.53rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(244, 238, 223, 0.56);
+  white-space: nowrap;
+}
+
+.dice-input__options {
+  display: flex;
+  gap: 4px;
+}
+
+.die-option {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 1.5px;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border: 0;
+  border-radius: 9px;
+  background: #fffaf0;
+  box-shadow: inset 0 -2px 0 rgba(23, 53, 46, 0.16);
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.die-option i {
+  display: block;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.die-option i.on {
+  background: var(--ink);
+}
+
+.die-option:hover {
+  transform: translateY(-1px);
+}
+
+.die-option.is-selected {
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #fffaf0, 0 6px 12px -6px rgba(0, 0, 0, 0.5);
+  transform: translateY(-1px);
+}
+
+.die-option:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.dice-input__sum {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 1.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(244, 238, 223, 0.6);
+}
+
+.dice-input__sum strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #fffaf0;
+}
+
+.dice-input__sum small {
+  font-weight: 500;
+  color: var(--gold);
+}
+
 .avatar--bank {
   background: rgba(244, 238, 223, 0.12);
   color: var(--gold);
@@ -3238,6 +3335,47 @@ button.brand {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.scanner__camera {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(246, 240, 226, 0.5);
+}
+
+.scanner__camera select {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(246, 240, 226, 0.2);
+  border-radius: 11px;
+  background: rgba(246, 240, 226, 0.08);
+  color: #fffaf0;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.scanner__camera select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.scanner__camera select option,
+.scanner__camera select optgroup {
+  background: #fffaf0;
+  color: var(--ink);
 }
 
 .scanner__foot {

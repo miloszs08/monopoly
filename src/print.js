@@ -10,6 +10,7 @@ import {
   formatMoney,
 } from './data.js';
 import { fieldQrSvg, playerQrSvg } from './qr.js';
+import { boardArt } from './board-art.js';
 import { fieldIcon, icon } from './icons.js';
 
 export const PRINT_TABS = [
@@ -35,14 +36,14 @@ const CENTER_ART = {
     theme: 'brand',
     kicker: 'PLANSZA + TELEFON',
     title: 'MONO<br><span>HYBRYDA</span>',
-    text: 'Po złożeniu: 51,7 × 35,2 cm · 40 pól z kodami QR',
+    text: 'Po złożeniu: 51,7 × 35,2 cm · 40 pól z ilustracjami',
   },
   2: {
     theme: 'gold',
     icon: 'dice',
     kicker: 'KROK 1',
-    title: 'Rzuć<br>w telefonie',
-    text: 'Kostki, dublet i więzienie liczą się same.',
+    title: 'Rzuć<br>kostkami',
+    text: 'Wpisz wynik w telefonie. Dublet i więzienie liczą się same.',
   },
   3: {
     theme: 'mint',
@@ -117,8 +118,8 @@ function boardCellHtml(field, leftMm, topMm) {
       <div class="bcell__strip"></div>
       <div class="bcell__body">
         <div class="bcell__name">${field.type === 'property' ? '' : `<span class="bcell__ic">${fieldIcon(field)}</span>`}${esc(field.name)}</div>
-        <div class="bcell__qr">${fieldQrSvg(field.index)}</div>
-        <div class="bcell__foot"><span>${boardCellFoot(field)}</span><b>${field.cardCode}</b></div>
+        <div class="bcell__art">${boardArt(field)}</div>
+        <div class="bcell__foot"><span>${boardCellFoot(field)}</span></div>
       </div>
     </div>
   </div>`;

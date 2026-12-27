@@ -79,12 +79,42 @@ let scanProcessing = false;
 let qrScanner = null;
 let cameraActive = false;
 
+const CAMERA_KEY = 'mono-hybryda:camera';
+
+function loadCameraPref() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CAMERA_KEY) ?? 'null');
+    return {
+      facingMode: raw?.facingMode === 'user' ? 'user' : 'environment',
+      deviceId: typeof raw?.deviceId === 'string' ? raw.deviceId : '',
+    };
+  } catch (error) {
+    return { facingMode: 'environment', deviceId: '' };
+  }
+}
+
+function saveCameraPref() {
+  try {
+    localStorage.setItem(CAMERA_KEY, JSON.stringify(cameraPref));
+  } catch (error) {
+    // Brak zapisu ustawienia kamery nie blokuje skanowania.
+  }
+}
+
+let cameraPref = loadCameraPref();
+let cameraRun = 0;
+
 const ui = {
   screen: 'landing',
   printTab: 'board',
   returnScreen: 'landing',
   panelHistoryOpen: false,
+  dice: { d1: null, d2: null },
 };
+
+function resetDiceInput() {
+  ui.dice = { d1: null, d2: null };
+}
 
 // ---------------------------------------------------------------------------
 // Stan, zapis i adres widoku (hash)
@@ -213,6 +243,26 @@ function diceResultHtml(dice, label = 'Wynik rzutu') {
   </div>`;
 }
 
+function dicePickerHtml() {
+  const row = (die, label) => `<div class="dice-input__row">
+      <span class="dice-input__label">${label}</span>
+      <div class="dice-input__options" role="group" aria-label="${label}">
+        ${[1, 2, 3, 4, 5, 6].map((value) => `<button type="button" class="die-option${ui.dice[`d${die}`] === value ? ' is-selected' : ''}" data-action="die-set" data-die="${die}" data-value="${value}" aria-pressed="${ui.dice[`d${die}`] === value}" aria-label="${label}: ${value}">${pipsHtml(value)}</button>`).join('')}
+      </div>
+    </div>`;
+  const { d1, d2 } = ui.dice;
+  const both = d1 != null && d2 != null;
+  const sum = both ? d1 + d2 : null;
+  const isDouble = both && d1 === d2;
+  return `<div class="dice-input" aria-label="Wpisz wynik z prawdziwych kostek">
+    ${row(1, 'Kostka 1')}
+    ${row(2, 'Kostka 2')}
+    <div class="dice-input__sum" aria-live="polite">
+      ${both ? `<span>Suma</span><strong>${sum}</strong>${isDouble ? '<small>dublet</small>' : ''}` : '<span>Wybierz oczka na obu kostkach</span>'}
+    </div>
+  </div>`;
+}
+
 function avatarHtml(player, small = false) {
   return `<span class="avatar${small ? ' avatar--sm' : ''}" style="--c:${player.color};--ct:${player.colorText}" aria-hidden="true">${esc(initialOf(player.name))}</span>`;
 }
@@ -284,7 +334,7 @@ function renderLanding() {
         ${resume}
         <div class="hero__actions">${primaryAction}${secondaryAction}</div>
         <ul class="hero__steps">
-          <li><span>01</span><div><b>Rzuć w telefonie</b><small>Kostki, dublet i więzienie liczą się same.</small></div></li>
+          <li><span>01</span><div><b>Rzuć kostkami</b><small>Wpisz wynik w telefonie. Dublet, dodatkowy rzut i więzienie liczą się same.</small></div></li>
           <li><span>02</span><div><b>Zeskanuj kartę pola</b><small>Aplikacja sprawdza, czy posesja ma właściciela i ile wynosi czynsz.</small></div></li>
           <li><span>03</span><div><b>Przyłóż kartę gracza</b><small>Zakup lub płatność dzieje się od razu. Bez klikania „kup” i „pobierz opłatę”.</small></div></li>
         </ul>
@@ -551,15 +601,22 @@ function buildGameView() {
   const dice = state.lastDice;
 
   if (state.phase === 'await_roll') {
+    const ready = ui.dice.d1 != null && ui.dice.d2 != null;
+    const confirmButton = {
+      label: ready ? `Zatwierdź rzut: ${ui.dice.d1} + ${ui.dice.d2}` : 'Zatwierdź rzut',
+      icon: 'check',
+      action: 'roll',
+      disabled: !ready,
+    };
     if (player.inJail) {
       return {
         eyebrow: `Więzienie · próba ${Math.min(player.jailRolls + 1, 3)} z 3`,
-        title: 'Rzuć kośćmi',
-        lead: 'Masz dublet? Wyjdziesz z więzienia i od razu przesuniesz pionek. Bez dubletu możesz zapłacić <b>50 zł</b> kaucji albo zostać w więzieniu.',
-        visual: '',
+        title: 'Rzuć kostkami',
+        lead: 'Rzuć prawdziwymi kostkami i wpisz wynik. Dublet zwalnia cię od razu. Bez dubletu możesz zapłacić <b>50 zł</b> kaucji albo zostać w więzieniu.',
+        visual: dicePickerHtml(),
         steps: [{ label: 'Więzienie', state: 'current' }],
         tag: 'Kostki',
-        primary: { label: 'Rzuć kośćmi', icon: 'dice', action: 'roll' },
+        primary: confirmButton,
         secondary: null,
         notices: [],
         tone: '',
@@ -568,14 +625,14 @@ function buildGameView() {
     const extraRoll = state.pendingExtraRoll && state.doublesCount > 0;
     return {
       eyebrow: extraRoll ? `Dublet · ${player.name}` : `Tura gracza · ${player.name}`,
-      title: extraRoll ? 'Rzucasz ponownie' : 'Rzuć kośćmi',
+      title: extraRoll ? 'Rzucasz ponownie' : 'Rzuć kostkami',
       lead: extraRoll
-        ? 'Dublet daje ci dodatkowy rzut. Pamiętaj: trzeci dublet z rzędu kończy się więzieniem.'
-        : 'Rzuć w telefonie i przesuń swój pionek na planszy. Potem zeskanuj kartę pola, na którym stanąłeś.',
-      visual: extraRoll ? diceResultHtml(dice, 'Dublet') : '',
+        ? 'Dublet daje ci dodatkowy rzut. Rzuć kostkami i wpisz wynik. Trzeci dublet z rzędu kończy się więzieniem.'
+        : 'Rzuć prawdziwymi kostkami i wpisz wynik. Potem przesuń pionek na planszy i zeskanuj kartę pola, na którym stanąłeś.',
+      visual: dicePickerHtml(),
       steps: standardSteps(0),
       tag: 'Kostki',
-      primary: { label: extraRoll ? 'Rzuć ponownie' : 'Rzuć kośćmi', icon: 'dice', action: 'roll' },
+      primary: confirmButton,
       secondary: null,
       notices: [],
       tone: '',
@@ -943,7 +1000,7 @@ function openRules() {
         <h2 id="rules-title">Jak grać z telefonem</h2>
         <p>Telefon jest wspólnym bankiem i sędzią. Nie trzeba klikać „kup” ani „pobierz opłatę” — wystarczy skanować karty.</p>
         <div class="rules">
-          <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć kostkami w aplikacji i przesuń pionek. Zeskanuj kartę pola, na którym stanąłeś. Niewłaściwa karta zostanie odrzucona.</span></div></div>
+          <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, wpisz oba oczka w aplikacji i przesuń pionek. Aplikacja sama rozpozna dublet. Zeskanuj kartę pola, na którym stanąłeś. Niewłaściwa karta zostanie odrzucona.</span></div></div>
           <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, przyłóż swoją kartę gracza. Pieniądze znikną z salda, a posesja od razu stanie się twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
           <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, niech właściciel zeskanuje kartę pola. Potem ty przyłóż swoją kartę — czynsz przejdzie do właściciela.</span></div></div>
           <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Dublet daje dodatkowy rzut, a trzeci dublet z rzędu wysyła do więzienia. W więzieniu dublet zwalnia od razu. Bez dubletu możesz zapłacić 50 zł kaucji albo zostać.</span></div></div>
@@ -1216,6 +1273,72 @@ async function handlePanelAction(action, index) {
 // Skaner QR: kamera, zdjęcie QR i kod ręczny
 // ---------------------------------------------------------------------------
 
+function cameraSelectValue() {
+  return cameraPref.deviceId ? `device:${cameraPref.deviceId}` : `facing:${cameraPref.facingMode}`;
+}
+
+function cameraOptionsHtml(devices) {
+  const selected = cameraSelectValue();
+  const sel = (value) => (value === selected ? ' selected' : '');
+  const items = [
+    `<option value="facing:environment"${sel('facing:environment')}>Tylna kamera (telefon)</option>`,
+    `<option value="facing:user"${sel('facing:user')}>Przednia kamera (telefon leży na stole)</option>`,
+  ];
+  if (devices.length) {
+    const deviceOptions = devices.map((device, index) => {
+      const label = device.label || `Kamera ${index + 1}`;
+      const value = `device:${device.deviceId}`;
+      return `<option value="${esc(value)}"${sel(value)}>${esc(label)}</option>`;
+    }).join('');
+    items.push(`<optgroup label="Wykryte kamery">${deviceOptions}</optgroup>`);
+  } else if (cameraPref.deviceId) {
+    const value = `device:${cameraPref.deviceId}`;
+    items.push(`<option value="${esc(value)}"${sel(value)}>Zapisana kamera</option>`);
+  }
+  return items.join('');
+}
+
+function cameraConstraint() {
+  if (cameraPref.deviceId) return { deviceId: { exact: cameraPref.deviceId } };
+  return { facingMode: cameraPref.facingMode };
+}
+
+async function refreshCameraList(session, run = null) {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  let devices = [];
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    devices = all.filter((device) => device.kind === 'videoinput');
+  } catch (error) {
+    return;
+  }
+  if (activeOverlay?.type !== 'scanner' || activeOverlay.session !== session) return;
+  if (run != null && run !== cameraRun) return;
+  if (cameraPref.deviceId && devices.length && !devices.some((device) => device.deviceId === cameraPref.deviceId)) {
+    cameraPref = { facingMode: cameraPref.facingMode, deviceId: '' };
+    saveCameraPref();
+  }
+  const select = overlayRoot.querySelector('#camera-select');
+  if (!select) return;
+  const active = document.activeElement === select;
+  select.innerHTML = cameraOptionsHtml(devices);
+  select.value = cameraSelectValue();
+  if (select.value !== cameraSelectValue()) select.selectedIndex = 0;
+  if (active) select.focus({ preventScroll: true });
+}
+
+function applyCameraChoice(raw) {
+  if (raw.startsWith('device:')) {
+    cameraPref = { ...cameraPref, deviceId: raw.slice(7) };
+  } else if (raw === 'facing:user' || raw === 'facing:environment') {
+    cameraPref = { facingMode: raw.slice(7), deviceId: '' };
+  } else {
+    return;
+  }
+  saveCameraPref();
+  if (activeOverlay?.type === 'scanner') startCamera(activeOverlay.session);
+}
+
 function scannerHtml(config) {
   return `<div class="scanner is-loading" role="dialog" aria-modal="true" aria-labelledby="scanner-title" tabindex="-1">
     <div class="scanner__inner">
@@ -1241,9 +1364,10 @@ function scannerHtml(config) {
       <div class="scanner__tools">
         <button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-file">${icon('image')}<span>Wybierz zdjęcie QR</span></button>
         <button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-retry" hidden>${icon('camera')}<span>Włącz kamerę</span></button>
+        <label class="scanner__camera"><span>Kamera</span><select id="camera-select" aria-label="Wybierz kamerę">${cameraOptionsHtml([])}</select></label>
         <input type="file" id="qr-file" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true">
       </div>
-      <p class="scanner__foot">Kamera działa przez HTTPS (lub localhost). Kod wpisany ręcznie i zdjęcie QR zadziałają zawsze.</p>
+      <p class="scanner__foot">Kamera działa przez HTTPS (lub localhost). Kod wpisany ręcznie i zdjęcie QR zadziałają zawsze. Telefon może leżeć na stole — wybierz przednią kamerę albo kamerę laptopa.</p>
     </div>
   </div>`;
 }
@@ -1260,7 +1384,10 @@ async function openScanner(config) {
   const input = overlayRoot.querySelector('#scanner-manual-input');
   const form = overlayRoot.querySelector('#scanner-manual-form');
   const fileInput = overlayRoot.querySelector('#qr-file');
+  const cameraSelect = overlayRoot.querySelector('#camera-select');
   scannerEl?.focus({ preventScroll: true });
+  cameraSelect?.addEventListener('change', () => applyCameraChoice(cameraSelect.value));
+  refreshCameraList(session);
 
   form?.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -1335,6 +1462,7 @@ function hideScanError() {
 }
 
 async function stopCamera() {
+  cameraRun += 1;
   cameraActive = false;
   const instance = qrScanner;
   qrScanner = null;
@@ -1363,6 +1491,7 @@ async function startCamera(session) {
 
   await stopCamera();
   if (activeOverlay?.session !== session || !stage) return;
+  const run = ++cameraRun;
   scannerEl.classList.remove('is-error', 'is-file');
   scannerEl.classList.add('is-loading');
   if (placeholder) {
@@ -1402,7 +1531,7 @@ async function startCamera(session) {
     try {
       await Promise.race([
         instance.start(
-          { facingMode: 'environment' },
+          cameraConstraint(),
           { fps: 10, qrbox: { width: boxSize, height: boxSize }, aspectRatio: 1.0, disableFlip: false },
           (decodedText) => onQrDecoded(decodedText, session),
           () => {},
@@ -1412,8 +1541,16 @@ async function startCamera(session) {
     } finally {
       window.clearTimeout(startTimer);
     }
-    if (activeOverlay?.session !== session) {
-      await stopCamera();
+    if (activeOverlay?.session !== session || run !== cameraRun) {
+      if (run === cameraRun) await stopCamera();
+      else {
+        try {
+          await instance?.stop();
+          instance?.clear();
+        } catch (stopError) {
+          // young instance — ignorujemy
+        }
+      }
       return;
     }
     cameraActive = true;
@@ -1423,7 +1560,9 @@ async function startCamera(session) {
       statusEl.hidden = false;
       statusEl.textContent = 'Trzymaj kod w ramce';
     }
+    refreshCameraList(session, run);
   } catch (error) {
+    if (qrScanner === instance) qrScanner = null;
     cameraActive = false;
     try {
       await instance?.stop();
@@ -1435,8 +1574,14 @@ async function startCamera(session) {
     } catch (clearError) {
       // ignorujemy
     }
-    if (qrScanner === instance) qrScanner = null;
-    if (activeOverlay?.session === session) showCameraError(session, cameraErrorMessage(error));
+    if (activeOverlay?.session !== session || run !== cameraRun) return;
+    if (cameraPref.deviceId && error?.name === 'OverconstrainedError') {
+      cameraPref = { facingMode: cameraPref.facingMode, deviceId: '' };
+      saveCameraPref();
+      await refreshCameraList(session);
+      return startCamera(session);
+    }
+    showCameraError(session, cameraErrorMessage(error));
   }
 }
 
@@ -1722,6 +1867,7 @@ async function resetToLobby() {
   ui.printTab = 'board';
   ui.returnScreen = 'landing';
   ui.panelHistoryOpen = false;
+  resetDiceInput();
   replaceHash('');
   saveState();
   renderApp();
@@ -1805,12 +1951,27 @@ async function handleAction(action, target) {
       showToast(`Gra rozpoczęta. Zaczyna ${state.players[0].name}.`);
       return;
     }
+    case 'die-set': {
+      if (state.status !== 'playing' || state.phase !== 'await_roll') return;
+      const die = Number(target.dataset.die);
+      const value = Number(target.dataset.value);
+      if ((die !== 1 && die !== 2) || !Number.isInteger(value) || value < 1 || value > 6) return;
+      ui.dice[`d${die}`] = value;
+      renderApp();
+      return;
+    }
     case 'roll': {
-      const result = rollDice(state);
+      const { d1, d2 } = ui.dice;
+      if (d1 == null || d2 == null) {
+        showToast('Najpierw wybierz wynik obu kostek.', 'error');
+        return;
+      }
+      const result = rollDice(state, { d1, d2 });
       if (!result.ok) {
         showToast(result.error, 'error');
         return;
       }
+      resetDiceInput();
       try {
         navigator.vibrate?.(12);
       } catch (error) {

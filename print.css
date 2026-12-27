@@ -344,19 +344,18 @@
   stroke-width: 2.1;
 }
 
-.bcell__qr {
+.bcell__art {
   flex: 0 0 auto;
-  width: 17mm;
+  width: 40mm;
   height: 17mm;
-  background: #ffffff;
 }
 
-.bcell--portrait .bcell__qr {
-  width: 19mm;
+.bcell--portrait .bcell__art {
+  width: 28mm;
   height: 19mm;
 }
 
-.bcell__qr svg {
+.bcell__art svg {
   display: block;
   width: 100%;
   height: 100%;
