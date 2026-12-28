@@ -307,7 +307,7 @@ function renderLanding() {
         <ul class="hero__steps">
           <li><span>01</span><div><b>Rzuć kostkami</b><small>Przesuń pionek na planszy i zeskanuj kartę pola, na którym stanął.</small></div></li>
           <li><span>02</span><div><b>Zeskanuj kartę pola</b><small>Aplikacja sprawdza, czy posesja ma właściciela i ile wynosi czynsz.</small></div></li>
-          <li><span>03</span><div><b>Przyłóż kartę gracza</b><small>Zakup lub płatność dzieje się od razu. Bez klikania „kup” i „pobierz opłatę”.</small></div></li>
+          <li><span>03</span><div><b>Przyłóż kartę gracza</b><small>Zakup rozlicza się od razu po przyłożeniu karty. Czynsz z cudzego pola pobiera się sam.</small></div></li>
         </ul>
       </div>
       <div class="hero__art" aria-hidden="true">
@@ -325,7 +325,7 @@ function renderLanding() {
     </section>
     <section class="landing__features" aria-label="Jak działa gra">
       <article class="feature"><div class="feature__icon">${icon('qr')}</div><h3>Skanujesz pole</h3><p>Karta pola z kodem QR mówi aplikacji, gdzie stanął pionek. Niewłaściwa karta zostanie odrzucona.</p></article>
-      <article class="feature"><div class="feature__icon">${icon('card')}</div><h3>Przykładasz kartę</h3><p>Karta gracza potwierdza zakup, płaci czynsz i podatek. Bez gotówki i liczenia reszty.</p></article>
+      <article class="feature"><div class="feature__icon">${icon('card')}</div><h3>Przykładasz kartę</h3><p>Karta gracza potwierdza zakup i płaci podatek. Czynsz z cudzego pola pobiera się sam, gdy właściciel zeskanuje kartę.</p></article>
       <article class="feature"><div class="feature__icon">${icon('spark')}</div><h3>Aplikacja prowadzi</h3><p>Kolejka, płatności, karty, budowa i bankructwo — wszystko dzieje się samo.</p></article>
     </section>
     <footer class="landing__foot">
@@ -585,7 +585,7 @@ function buildGameView() {
     return {
       eyebrow: `Tura gracza · ${player.name}`,
       title: 'Rzuć kostkami',
-      lead: 'Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Jeśli wypadł dublet, po rozliczeniu wybierzesz dodatkowy rzut.',
+      lead: 'Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Wolne pole od razu poprosi o twoją kartę gracza. Cudze pole od razu pobierze czynsz. Jeśli wypadł dublet, po rozliczeniu wybierzesz dodatkowy rzut.',
       visual: fieldTagHtml(field, 'pionek stoi tutaj'),
       steps: standardSteps(0),
       tag: 'Kostki',
@@ -633,7 +633,7 @@ function buildGameView() {
       return {
         eyebrow: 'Czynsz za media',
         title: field.name,
-        lead: `Pole należy do <b>${esc(owner.name)}</b>. Wybierz sumę oczek z rzutu kostkami. Czynsz wyniesie <b>${multiplier} × suma</b> zł. Potem przyłóż swoją kartę gracza.`,
+        lead: `Pole należy do <b>${esc(owner.name)}</b>. Wybierz sumę oczek z rzutu kostkami. Czynsz wyniesie <b>${multiplier} × suma</b> zł i od razu zmniejszy saldo gracza ${esc(player.name)}.`,
         visual: fieldTagHtml(field, `właściciel: <b>${esc(owner.name)}</b> · ${multiplier} × suma oczek`),
         steps: standardSteps(1),
         tag: `Pole ${field.cardCode}`,
@@ -935,10 +935,10 @@ function openRules() {
         <p>Telefon jest wspólnym bankiem i sędzią. Nie trzeba klikać „kup” ani „pobierz opłatę” — wystarczy skanować karty.</p>
         <div class="rules">
           <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Pieniądze za przejście przez Start doda sama, gdy zeskanujesz pole o niższym numerze niż poprzednie.</span></div></div>
-          <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, przyłóż swoją kartę gracza. Pieniądze znikną z salda, a posesja od razu stanie się twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
-          <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, niech właściciel zeskanuje kartę pola. Potem ty przyłóż swoją kartę — czynsz przejdzie do właściciela.</span></div></div>
+          <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, aplikacja od razu poprosi o twoją kartę gracza. Przyłóż ją, a pieniądze znikną z salda i posesja będzie twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
+          <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, niech właściciel zeskanuje kartę pola. Aplikacja od razu pobierze czynsz z twojego salda i przekaże go właścicielowi. Przy mediach wybierz tylko sumę oczek.</span></div></div>
           <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Po rozliczeniu postoju wybierz „Dublet — rzucam jeszcze raz”, jeśli kostki pokazały dublet. Trzeci dublet wyślij do więzienia przyciskiem w panelu. W więzieniu dublet zwalnia od razu, a bez dubletu możesz przyłożyć kartę gracza i zapłacić 50 zł kaucji. Potem zeskanuj pole, na którym stanął pionek.</span></div></div>
-          <div class="rules__item"><span>${icon('spark')}</span><div><b>Karty, podatki, bankructwo</b><span>Pola Szansa i Kasa Społeczna losują kartę w aplikacji. Podatki i karty z opłatą wymagają przyłożenia karty gracza. Gdy brakuje gotówki, gracz bankrutuje.</span></div></div>
+          <div class="rules__item"><span>${icon('spark')}</span><div><b>Karty, podatki, bankructwo</b><span>Pola Szansa i Kasa Społeczna losują kartę w aplikacji. Podatki i karty z opłatą rozliczysz kartą gracza — skaner otworzy się sam. Gdy brakuje gotówki, gracz bankrutuje.</span></div></div>
           <div class="rules__item"><span>${icon('building')}</span><div><b>Panel gry</b><span>Budowa, sprzedaż, zastaw i wykup są w panelu. Możesz z nich korzystać na początku tury i po rozliczeniu postoju. Tam też jest druk zestawu i pełna historia.</span></div></div>
         </div>
         <p class="rules__note">Prototyp nie prowadzi licytacji ani ręcznych korekt salda. Kamera działa przez HTTPS; gdy jej nie ma, wpisz kod z karty lub wybierz zdjęcie QR.</p>
@@ -1578,7 +1578,12 @@ async function handleRawCode(raw, session) {
     // Wibracja jest opcjonalna.
   }
   await closeOverlay();
-  config?.onSuccess?.(result);
+  try {
+    await config?.onSuccess?.(result);
+  } catch (error) {
+    console.error('Błąd akcji po skanie:', error);
+    showToast('Coś poszło nie tak. Spróbuj jeszcze raz.', 'error');
+  }
   return true;
 }
 
@@ -1703,7 +1708,7 @@ async function startFieldScan() {
     title: 'Skanuj kartę pola',
     hint: jail
       ? 'Przyłóż <b>kartę pola</b>, na którym stanął pionek po wyjściu z więzienia.'
-      : 'Przyłóż <b>kartę pola</b>, na którym stanął pionek. Kod zaczyna się od <b>F00</b> do <b>F39</b>.',
+      : 'Przyłóż <b>kartę pola</b>, na którym stanął pionek. Wolne pole od razu poprosi o twoją kartę gracza. Kartę cudzego pola może zeskanować właściciel — czynsz rozliczy się od razu.',
     manualLabel: 'Kod pola z karty',
     manualHint: 'np. F07',
     manualPlaceholder: 'F07',
@@ -1714,8 +1719,23 @@ async function startFieldScan() {
       if (!result.ok) return { ok: false, error: result.error };
       return { ok: true };
     },
-    onSuccess: () => commit(),
+    onSuccess: async () => {
+      commit();
+      await continueAfterFieldScan();
+    },
   });
+}
+
+async function continueAfterFieldScan() {
+  if (state.status !== 'playing') return;
+  if (state.phase === 'await_payment') {
+    await startPlayerCardScan();
+    return;
+  }
+  if (state.phase !== 'await_purchase') return;
+  const field = FIELD_BY_INDEX.get(state.pendingPurchase);
+  const player = currentPlayer(state);
+  if (field && player && player.balance >= field.price) await startPlayerCardScan();
 }
 
 async function startPlayerCardScan() {

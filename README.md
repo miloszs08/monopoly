@@ -14,7 +14,7 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 
 **Dlaczego to działa**
 
-- Skanowanie karty pola lub gracza zastępuje większość klikania: „kupuję” to przyłożenie swojej karty, a „płacę” to przyłożenie karty płatnika.
+- Skanowanie karty pola lub gracza zastępuje większość klikania: „kupuję” to przyłożenie swojej karty, podatek to przyłożenie karty płatnika, a czynsz z cudzego pola pobiera się sam przy skanie pola.
 - Fizyczna plansza i pionki zostają na stole, więc gracze nadal widzą sytuację na żywo.
 - Jedna aplikacja prowadzi rozliczenia za wszystkich, więc nikt nie musi liczyć gotówki ani pilnować książeczki.
 
@@ -38,8 +38,9 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 - Dodawanie gracza przez kamerę, zdjęcie QR albo kod ręczny (`P1`–`P6`).
 - Ruch bez wpisywania kostek: gracz rzuca prawdziwymi kostkami, przesuwa pionek i skanuje pole, na którym stanął. Po rozliczeniu wybiera „Dublet — rzucam jeszcze raz” albo „Zakończ turę”. Trzeci dublet wysyła do więzienia przycisk w panelu.
 - Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`). Premia za Start (200 zł) dolicza się sama, gdy zeskanowane pole ma niższy numer niż poprzednie.
-- Zakup posesji przez przyłożenie karty gracza, opcja „Nie kupuję”.
-- Automatyczny czynsz (z domami/hotelem, dworce i media), podatki i karty z opłatą — potwierdzane kartą płatnika. Przy mediach gracz wybiera sumę oczek z rzutu przyciskami, a aplikacja liczy czynsz.
+- Zakup posesji: po zeskanowaniu wolnego pola skaner karty gracza otwiera się sam. Przyłożenie karty kupuje posesję; jest też opcja „Nie kupuję”.
+- Czynsz z cudzego pola (z domami/hotelem, dworce i media) rozlicza się od razu po zeskanowaniu karty pola — pieniądze przechodzą z salda gracza tury do właściciela bez dodatkowego potwierdzania. Przy mediach gracz wybiera tylko sumę oczek z rzutu przyciskami.
+- Podatki i karty z opłatą: skaner karty płatnika otwiera się sam po zeskanowaniu pola; przyłożenie karty pobiera opłatę.
 - Więzienie: gracz wychodzi dubletem albo płaci 50 zł kaucji kartą gracza, potem skanuje pole, na którym stanął pionek. Może też zostać i zakończyć turę.
 - Karty Szansa i Kasa Społeczna losowane w aplikacji (talie po 12 kart).
 - Bankructwo: dług wobec gracza przechodzi z gotówką i posesjami na właściciela, dług wobec banku wraca do banku. Gra kończy się, gdy zostaje jeden aktywny gracz.
@@ -86,11 +87,11 @@ Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być
 2. „Rozpocznij grę”. Telefon pokazuje, kto rzuca.
 3. Rzuć prawdziwymi kostkami na stole i przesuń pionek na planszy.
 4. Zeskanuj kartę pola, na którym stanął pionek.
-5. Jeśli pole jest wolne: przyłóż swoją kartę gracza, aby kupić, albo wybierz „Nie kupuję”.
-6. Jeśli pole należy do kogoś innego: niech płatnik przyłoży swoją kartę. Czynsz przejdzie automatycznie.
+5. Jeśli pole jest wolne: aplikacja od razu otworzy skaner karty gracza. Przyłóż kartę, aby kupić, albo wybierz „Nie kupuję”.
+6. Jeśli pole należy do kogoś innego: niech właściciel zeskanuje kartę pola. Czynsz od razu przejdzie z salda gracza tury do właściciela. Przy mediach wybierz sumę oczek.
 7. Na początku tury lub po rozliczeniu postoju otwórz „Panel”, aby budować, sprzedawać, zastawiać i wykupować. Jeśli po rozliczeniu wypadł dublet, wybierz „Dublet — rzucam jeszcze raz”. W przeciwnym razie wybierz „Zakończ turę”.
 
-Standardowe kroki nie wymagają dodatkowego potwierdzania: skan karty jest potwierdzeniem. Panel służy tylko do rzeczy dodatkowych.
+Standardowe kroki nie wymagają dodatkowego potwierdzania: skan karty jest potwierdzeniem, a skaner płatności otwiera się sam. Panel służy tylko do rzeczy dodatkowych.
 
 ## Kody QR i kody
 
