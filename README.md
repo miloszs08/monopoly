@@ -39,7 +39,7 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 - Ruch bez wpisywania kostek: gracz rzuca prawdziwymi kostkami, przesuwa pionek i skanuje pole, na którym stanął. Po rozliczeniu wybiera „Dublet — rzucam jeszcze raz” albo „Zakończ turę”. Trzeci dublet wysyła do więzienia przycisk w panelu.
 - Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`). Premia za Start (200 zł) dolicza się sama, gdy zeskanowane pole ma niższy numer niż poprzednie.
 - Zakup posesji: po zeskanowaniu wolnego pola skaner karty gracza otwiera się sam. Przyłożenie karty kupuje posesję; jest też opcja „Nie kupuję”.
-- Czynsz z cudzego pola (z domami/hotelem, dworce i media): po zeskanowaniu pola aplikacja liczy należność i sama otwiera skaner karty płatnika. Przyłożenie karty pobiera czynsz i przekazuje go właścicielowi. Przy mediach najpierw wybierasz sumę oczek z rzutu przyciskami.
+- Czynsz z cudzego pola (z domami/hotelem, dworce i media): po zeskanowaniu pola aplikacja liczy należność i sama otwiera skaner karty płatnika. Przyłożenie karty pobiera czynsz i przekazuje go właścicielowi. Przy mediach sam wpisujesz kwotę czynszu z rzutu kostkami (4 × albo 10 × suma oczek) i przykładasz kartę — aplikacja nie musi znać wyniku kostek.
 - Podatki i karty z opłatą: skaner karty płatnika otwiera się sam po zeskanowaniu pola; przyłożenie karty pobiera opłatę.
 - Więzienie: gracz wychodzi dubletem albo płaci 50 zł kaucji kartą gracza, potem skanuje pole, na którym stanął pionek. Może też zostać i zakończyć turę.
 - Karty Szansa i Kasa Społeczna losowane w aplikacji (talie po 12 kart).
@@ -88,7 +88,7 @@ Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być
 3. Rzuć prawdziwymi kostkami na stole i przesuń pionek na planszy.
 4. Zeskanuj kartę pola, na którym stanął pionek.
 5. Jeśli pole jest wolne: aplikacja od razu otworzy skaner karty gracza. Przyłóż kartę, aby kupić, albo wybierz „Nie kupuję”.
-6. Jeśli pole należy do kogoś innego: aplikacja policzy czynsz i sama otworzy skaner karty gracza. Przyłóż kartę płatnika, aby zapłacić. Przy mediach najpierw wybierz sumę oczek.
+6. Jeśli pole należy do kogoś innego: aplikacja policzy czynsz i sama otworzy skaner karty gracza. Przyłóż kartę płatnika, aby zapłacić. Przy mediach wpisz kwotę czynszu z rzutu kostkami (4 × albo 10 × suma oczek) i przyłóż kartę.
 7. Na początku tury lub po rozliczeniu postoju otwórz „Panel”, aby budować, sprzedawać, zastawiać i wykupować. Jeśli po rozliczeniu wypadł dublet, wybierz „Dublet — rzucam jeszcze raz”. W przeciwnym razie wybierz „Zakończ turę”.
 
 Standardowe kroki nie wymagają dodatkowego potwierdzania: skan karty jest potwierdzeniem, a skaner płatności otwiera się sam. Panel służy tylko do rzeczy dodatkowych.

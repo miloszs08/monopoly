@@ -6,7 +6,7 @@ import {
   buildHouse,
   calculateRent,
   canManageNow,
-  chooseUtilitySum,
+  payUtility,
   createLobbyState,
   currentPlayer,
   declinePurchase,
@@ -192,7 +192,7 @@ test('czynsz: podwojenie za całą grupę, dworce i media', () => {
   assert.equal(calculateRent(state, 1).amount, 10, 'czynsz z jednym domem');
 });
 
-test('media: gracz wybiera sumę oczek, a potem płaci kartą', () => {
+test('media: gracz wpisuje kwotę czynszu i płaci kartą', () => {
   const state = started();
   owner(state, 12, 'p1');
   owner(state, 28, 'p1');
@@ -202,18 +202,16 @@ test('media: gracz wybiera sumę oczek, a potem płaci kartą', () => {
   assert.equal(due.action, 'utility-due');
   assert.equal(state.phase, 'await_utility');
 
-  assertError(chooseUtilitySum(state, 13), /od 2 do 12/);
-  assertError(chooseUtilitySum(state, 1), /od 2 do 12/);
+  assertError(payUtility(state, 2, 0), /wpisz kwotę/i);
+  assertError(payUtility(state, 2, 12.5), /wpisz kwotę/i);
+  assertError(payUtility(state, 1, 70), /Czynsz płaci Piotr/);
+  assert.equal(state.phase, 'await_utility', 'błędna karta nie zmienia tury');
 
-  const chosen = chooseUtilitySum(state, 9);
-  assert.equal(chosen.ok, true);
-  assert.equal(state.phase, 'await_payment');
-  assert.equal(state.pendingPayment.amount, 90, 'dwa media = 10 × 9 oczek');
-  assert.equal(state.pendingPayment.toPlayerId, 'p1');
-
-  assert.equal(scanPlayerCard(state, 2).ok, true);
-  assert.equal(state.players[1].balance, 1410);
-  assert.equal(state.players[0].balance, 1590);
+  const paid = payUtility(state, 2, 70);
+  assert.equal(paid.ok, true);
+  assert.equal(paid.action, 'paid');
+  assert.equal(state.players[1].balance, 1430);
+  assert.equal(state.players[0].balance, 1570);
   assert.equal(state.phase, 'await_end');
 });
 

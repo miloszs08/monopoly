@@ -23,7 +23,6 @@ import {
   canManageNow,
   createLobbyState,
   currentPlayer,
-  chooseUtilitySum,
   declinePurchase,
   endTurnAction,
   extraRoll,
@@ -34,6 +33,7 @@ import {
   mortgageProperty,
   ownsFullGroup,
   payJailBail,
+  payUtility,
   playerProperties,
   removePlayer,
   scanField,
@@ -76,6 +76,7 @@ let storageWarned = false;
 let activeOverlay = null;
 let scanConfig = null;
 let scanProcessing = false;
+let pendingUtilityAmount = 0;
 let qrScanner = null;
 let cameraActive = false;
 
@@ -224,13 +225,10 @@ function pipsHtml(value) {
   return Array.from({ length: 9 }, (_, index) => `<i${active.includes(index) ? ' class="on"' : ''}></i>`).join('');
 }
 
-function utilitySumHtml(multiplier) {
-  const options = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    .map((sum) => `<button type="button" class="sum-option" data-action="utility-sum" data-sum="${sum}"><strong>${sum}</strong><small>${money(multiplier * sum)}</small></button>`)
-    .join('');
-  return `<div class="sum-picker" role="group" aria-label="Suma oczek z rzutu kostkami">
-    <span class="sum-picker__label">Suma oczek z rzutu</span>
-    <div class="sum-picker__grid">${options}</div>
+function utilityAmountHtml(multiplier) {
+  return `<div class="sum-picker">
+    <label class="sum-picker__label" for="utility-amount">Kwota czynszu (${multiplier} × suma oczek)</label>
+    <input class="sum-input" id="utility-amount" name="utility-amount" type="number" inputmode="numeric" min="1" step="1" placeholder="np. ${multiplier * 7}" autocomplete="off">
   </div>`;
 }
 
@@ -633,14 +631,14 @@ function buildGameView() {
       return {
         eyebrow: 'Czynsz za media',
         title: field.name,
-        lead: `Pole należy do <b>${esc(owner.name)}</b>. Wybierz sumę oczek z rzutu kostkami. Czynsz wyniesie <b>${multiplier} × suma</b> zł. Potem przyłóż swoją kartę gracza, aby zapłacić.`,
+        lead: `Pole należy do <b>${esc(owner.name)}</b>. Policz czynsz z rzutu kostkami: <b>${multiplier} × suma oczek</b> (${count >= 2 ? 'właściciel ma oba media' : 'właściciel ma jedno medium'}). Wpisz kwotę i przyłóż swoją kartę gracza (<b>${player.cardCode}</b>), aby zapłacić.`,
         visual: fieldTagHtml(field, `właściciel: <b>${esc(owner.name)}</b> · ${multiplier} × suma oczek`),
         steps: standardSteps(1),
         tag: `Pole ${field.cardCode}`,
-        primary: null,
+        primary: { label: 'Przyłóż kartę gracza', icon: 'card', action: 'scan-player' },
         secondaries: [],
         notices: [],
-        extra: utilitySumHtml(multiplier),
+        extra: utilityAmountHtml(multiplier),
         tone: '',
       };
     }
@@ -936,7 +934,7 @@ function openRules() {
         <div class="rules">
           <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Pieniądze za przejście przez Start doda sama, gdy zeskanujesz pole o niższym numerze niż poprzednie.</span></div></div>
           <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, aplikacja od razu poprosi o twoją kartę gracza. Przyłóż ją, a pieniądze znikną z salda i posesja będzie twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
-          <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, zeskanuj kartę pola (może to zrobić właściciel). Aplikacja policzy czynsz i sama poprosi o twoją kartę gracza. Przyłóż ją, aby zapłacić. Przy mediach najpierw wybierz sumę oczek.</span></div></div>
+          <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, zeskanuj kartę pola (może to zrobić właściciel). Aplikacja policzy czynsz i sama poprosi o twoją kartę gracza. Przyłóż ją, aby zapłacić. Przy mediach sam wpisz kwotę czynszu z rzutu kostkami i przyłóż kartę.</span></div></div>
           <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Po rozliczeniu postoju wybierz „Dublet — rzucam jeszcze raz”, jeśli kostki pokazały dublet. Trzeci dublet wyślij do więzienia przyciskiem w panelu. W więzieniu dublet zwalnia od razu, a bez dubletu możesz przyłożyć kartę gracza i zapłacić 50 zł kaucji. Potem zeskanuj pole, na którym stanął pionek.</span></div></div>
           <div class="rules__item"><span>${icon('spark')}</span><div><b>Karty, podatki, bankructwo</b><span>Pola Szansa i Kasa Społeczna losują kartę w aplikacji. Podatki i karty z opłatą rozliczysz kartą gracza — skaner otworzy się sam. Gdy brakuje gotówki, gracz bankrutuje.</span></div></div>
           <div class="rules__item"><span>${icon('building')}</span><div><b>Panel gry</b><span>Budowa, sprzedaż, zastaw i wykup są w panelu. Możesz z nich korzystać na początku tury i po rozliczeniu postoju. Tam też jest druk zestawu i pełna historia.</span></div></div>
@@ -1743,6 +1741,35 @@ async function startPlayerCardScan() {
   const player = currentPlayer(state);
   if (!player) return;
 
+  if (state.phase === 'await_utility') {
+    const pending = state.pendingUtility;
+    const field = pending ? FIELD_BY_INDEX.get(pending.fieldIndex) : null;
+    const owner = pending ? getPlayer(state, pending.ownerId) : null;
+    const amount = pendingUtilityAmount;
+    let toastText = '';
+    await openScanner({
+      title: 'Zapłać czynsz za media',
+      hint: `Przyłóż kartę gracza <b>${player.cardCode}</b> (${esc(player.name)}), aby zapłacić <b>${money(amount)}</b> za pole <b>${esc(field?.name ?? '')}</b> dla <b>${esc(owner?.name ?? '')}</b>.`,
+      manualLabel: 'Kod karty gracza',
+      manualHint: 'np. P1',
+      manualPlaceholder: player.cardCode,
+      onCode: (raw) => {
+        const { parsed, error } = readPlayerCode(raw);
+        if (error) return { ok: false, error };
+        const result = payUtility(state, parsed.number, amount);
+        if (!result.ok) return { ok: false, error: result.error };
+        pendingUtilityAmount = 0;
+        if (result.action === 'paid') toastText = `Płatność przyjęta: ${money(amount)}.`;
+        return { ok: true };
+      },
+      onSuccess: () => {
+        commit();
+        if (toastText) showToast(toastText);
+      },
+    });
+    return;
+  }
+
   if (state.phase === 'await_purchase') {
     const field = FIELD_BY_INDEX.get(state.pendingPurchase);
     let toastText = '';
@@ -1922,23 +1949,23 @@ async function handleAction(action, target) {
     case 'scan-field':
       await startFieldScan();
       return;
-    case 'scan-player':
-      await startPlayerCardScan();
-      return;
-    case 'scan-jail-bail':
-      await startJailBailScan();
-      return;
-    case 'utility-sum': {
-      const sum = Number(target.dataset.sum);
-      const result = chooseUtilitySum(state, sum);
-      if (!result.ok) {
-        showToast(result.error, 'error');
-        return;
+    case 'scan-player': {
+      if (state.status === 'playing' && state.phase === 'await_utility') {
+        const input = document.getElementById('utility-amount');
+        const amount = Number(input?.value);
+        if (!Number.isInteger(amount) || amount <= 0 || amount > 100000) {
+          showToast('Wpisz kwotę czynszu — liczbę całkowitą większą od zera.', 'error');
+          input?.focus();
+          return;
+        }
+        pendingUtilityAmount = amount;
       }
-      commitAndShowStage();
       await startPlayerCardScan();
       return;
     }
+    case 'scan-jail-bail':
+      await startJailBailScan();
+      return;
     case 'extra-roll': {
       const result = extraRoll(state);
       if (!result.ok) {

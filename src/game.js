@@ -565,8 +565,11 @@ export function endTurnAction(state) {
   return ok();
 }
 
-/** Gracz wybiera sumę oczek z rzutu kostkami, żeby rozliczyć czynsz za media. */
-export function chooseUtilitySum(state, sum) {
+/**
+ * Czynsz za media: aplikacja nie zna wyniku kostek, więc gracz wpisuje kwotę
+ * (4 × albo 10 × suma oczek), a karta gracza potwierdza i pobiera płatność.
+ */
+export function payUtility(state, cardNumber, amount) {
   if (state.status !== 'playing' || state.phase !== 'await_utility') {
     return fail('Teraz nie ma czynszu za media.');
   }
@@ -574,24 +577,28 @@ export function chooseUtilitySum(state, sum) {
   const field = pending ? FIELD_BY_INDEX.get(pending.fieldIndex) : null;
   const payer = currentPlayer(state);
   const owner = pending ? getPlayer(state, pending.ownerId) : null;
-  const value = Number(sum);
   if (!field || !payer || !owner) return fail('Brak danych do rozliczenia czynszu.');
-  if (!Number.isInteger(value) || value < 2 || value > 12) return fail('Suma oczek musi wynosić od 2 do 12.');
+  if (Number(cardNumber) !== payer.cardNumber) {
+    const other = getPlayerByCardNumber(state, cardNumber);
+    return fail(
+      `Czynsz płaci ${payer.name} (karta ${payer.cardCode}). Przyłożono kartę ${other?.name ?? 'innego gracza'}.`,
+    );
+  }
+  const value = Number(amount);
+  if (!Number.isInteger(value) || value <= 0 || value > 100000) {
+    return fail('Wpisz kwotę czynszu — liczbę całkowitą większą od zera.');
+  }
 
-  const ownedCount = FIELDS.filter(
-    (candidate) => candidate.type === 'utility' && state.ownership[candidate.index]?.ownerId === owner.id,
-  ).length;
-  const multiplier = ownedCount >= 2 ? 10 : 4;
   state.pendingPayment = {
-    amount: multiplier * value,
+    amount: value,
     toPlayerId: owner.id,
     reason: 'rent',
     fieldIndex: field.index,
-    note: `${multiplier} × ${value} oczek`,
+    note: 'media: suma oczek z rzutu',
   };
   state.pendingUtility = null;
   state.phase = 'await_payment';
-  return ok({ action: 'utility-rent-due', amount: multiplier * value, owner, field });
+  return settlePendingPayment(state);
 }
 
 // ---------------------------------------------------------------------------
