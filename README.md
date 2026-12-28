@@ -130,6 +130,8 @@ vendor/
 
 Pliki `tests/`, `scripts/`, `README.md`, `.gitignore` nie są potrzebne na hostingu. Wszystkie ścieżki są względne (`./`), więc projekt działa też w podkatalogu, np. na GitHub Pages. HTTPS daje dostęp do kamery w telefonie.
 
+**Bonto (i inne hostingi Node.js).** Jeśli wgrasz całe repozytorium, hosting widzi `package.json` z `npm start` i uruchamia `scripts/serve.mjs` jako aplikację Node. Serwer wykrywa wtedy `PORT` od hostingu i nasłuchuje na `0.0.0.0`, więc jest dostępny z zewnątrz. Możesz też wgrać tylko pliki z listy powyżej, bez `package.json` i `scripts/` — wtedy Bonto obsługuje projekt jako zwykłą stronę statyczną i nie zużywa godzin Node.
+
 ## Struktura projektu
 
 ```text

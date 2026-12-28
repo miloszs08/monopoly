@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.env.PORT) || 4173;
-const HOST = process.env.HOST || '127.0.0.1';
+// Hosting (np. Bonto) ustawia PORT i wymaga nasłuchu na wszystkich interfejsach.
+const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -77,7 +78,7 @@ server.on('error', (error) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Mono Hybryda działa pod adresem http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
-  if (HOST === '0.0.0.0') {
+  if (HOST === '0.0.0.0' && !process.env.PORT) {
     console.log('Uwaga: kamera w telefonie wymaga HTTPS. Na komputerze localhost działa zawsze.');
   }
 });
