@@ -19,6 +19,31 @@ export const PRINT_TABS = [
   { id: 'players', label: 'Karty graczy', meta: '1 strona A4', pages: 1, help: 'Karty graczy: A4, pionowo, skala 100%, marginesy: brak. Wytnij 6 kart po przerywanych liniach.' },
 ];
 
+export const PRINT_VARIANTS = [
+  {
+    id: 'full',
+    label: 'Pełna',
+    meta: 'Kolory i ilustracje',
+    note: 'Wersja pełna: kolory, ilustracje i ikony.',
+  },
+  {
+    id: 'mono',
+    label: 'Monochromatyczna',
+    meta: 'Czerń i szarość',
+    note: 'Wersja monochromatyczna: bez kolorów, ilustracje w odcieniach szarości.',
+  },
+  {
+    id: 'light',
+    label: 'Okrojona',
+    meta: 'Bez ilustracji, mniej tuszu',
+    note: 'Wersja okrojona: bez ilustracji, ikon i teł, większy tekst do taniego druku.',
+  },
+];
+
+function normalizeVariant(variant) {
+  return PRINT_VARIANTS.some((item) => item.id === variant) ? variant : 'full';
+}
+
 const BOARD_CELL_W = 47;
 const BOARD_CELL_H = 32;
 const PAGE_W = 297;
@@ -43,7 +68,7 @@ const CENTER_ART = {
     icon: 'dice',
     kicker: 'KROK 1',
     title: 'Rzuć<br>kostkami',
-    text: 'Wpisz wynik w telefonie. Dublet i więzienie liczą się same.',
+    text: 'Rzuć prawdziwymi kostkami i przesuń pionek na planszy.',
   },
   3: {
     theme: 'mint',
@@ -106,8 +131,9 @@ function boardCellFoot(field) {
   }
 }
 
-function boardCellHtml(field, leftMm, topMm) {
+function boardCellHtml(field, leftMm, topMm, variant) {
   const layout = LAYOUT_BY_INDEX.get(field.index);
+  const isLight = variant === 'light';
   let orientation = 'bcell--landscape';
   if (layout.side === 'top') orientation = 'bcell--landscape bcell--rot180';
   else if (layout.side === 'left') orientation = 'bcell--portrait bcell--rot90';
@@ -117,21 +143,23 @@ function boardCellHtml(field, leftMm, topMm) {
     <div class="bcell__inner">
       <div class="bcell__strip"></div>
       <div class="bcell__body">
-        <div class="bcell__name">${field.type === 'property' ? '' : `<span class="bcell__ic">${fieldIcon(field)}</span>`}${esc(field.name)}</div>
-        <div class="bcell__art">${boardArt(field)}</div>
+        <div class="bcell__name">${isLight || field.type === 'property' ? '' : `<span class="bcell__ic">${fieldIcon(field)}</span>`}${esc(field.name)}</div>
+        ${variant !== 'full' && field.buyable ? `<div class="bcell__group">${esc(field.groupName)}</div>` : ''}
+        ${isLight ? '' : `<div class="bcell__art">${boardArt(field)}</div>`}
         <div class="bcell__foot"><span>${boardCellFoot(field)}</span></div>
       </div>
     </div>
   </div>`;
 }
 
-function centerArtHtml(sheet, leftMm, topMm, widthMm, heightMm) {
+function centerArtHtml(sheet, leftMm, topMm, widthMm, heightMm, variant) {
   const art = CENTER_ART[sheet.number];
+  const isLight = variant === 'light';
   return `<div class="center-art center-art--${art.theme}" style="left:${leftMm}mm;top:${topMm}mm;width:${widthMm}mm;height:${heightMm}mm;">
     <div class="center-art__dots" aria-hidden="true"></div>
     <div class="center-art__content">
       <div class="center-art__kicker">${art.kicker}</div>
-      ${art.icon ? `<div class="center-art__icon">${icon(art.icon, '', 34)}</div>` : ''}
+      ${art.icon && !isLight ? `<div class="center-art__icon">${icon(art.icon, '', 34)}</div>` : ''}
       <div class="center-art__title">${art.title}</div>
       <div class="center-art__text">${art.text}</div>
     </div>
@@ -144,7 +172,7 @@ function cropMarksHtml(x, y, w, h) {
   </div>`;
 }
 
-function boardSheetHtml(sheet) {
+function boardSheetHtml(sheet, variant) {
   const contentW = sheet.cols * BOARD_CELL_W;
   const contentH = sheet.rows * BOARD_CELL_H;
   const x = (PAGE_W - contentW) / 2;
@@ -160,6 +188,7 @@ function boardSheetHtml(sheet) {
         field,
         (layout.col - sheet.colStart) * BOARD_CELL_W,
         (layout.row - sheet.rowStart) * BOARD_CELL_H,
+        variant,
       ),
     );
   }
@@ -174,6 +203,7 @@ function boardSheetHtml(sheet) {
     (cRowStart - sheet.rowStart) * BOARD_CELL_H,
     (cColEnd - cColStart + 1) * BOARD_CELL_W,
     (cRowEnd - cRowStart + 1) * BOARD_CELL_H,
+    variant,
   );
 
   return `<div class="paper-wrap paper-wrap--landscape">
@@ -189,8 +219,9 @@ function boardSheetHtml(sheet) {
   </div>`;
 }
 
-export function renderBoardDoc() {
-  return BOARD_SHEETS.map(boardSheetHtml).join('');
+export function renderBoardDoc(variant = 'full') {
+  const v = normalizeVariant(variant);
+  return BOARD_SHEETS.map((sheet) => boardSheetHtml(sheet, v)).join('');
 }
 
 // ---------------------------------------------------------------------------
@@ -204,7 +235,8 @@ function fieldCardHead(field) {
   return SPECIAL_CARD_HEAD[field.type] ?? { kicker: 'Pole', color: '#17352E', text: '#FFFFFF' };
 }
 
-function fieldCardBody(field) {
+function fieldCardBody(field, variant) {
+  const isLight = variant === 'light';
   if (field.type === 'property') {
     const rents = field.rents
       .map(
@@ -230,7 +262,7 @@ function fieldCardBody(field) {
 
   if (field.type === 'utility') {
     return `<div class="fc-utility">
-        <div class="fc-utility__icon">${fieldIcon(field)}</div>
+        ${isLight ? '' : `<div class="fc-utility__icon">${fieldIcon(field)}</div>`}
         <div class="fc-utility__rule"><span>1 zakład</span><b>4 × suma oczek</b></div>
         <div class="fc-utility__rule"><span>2 zakłady</span><b>10 × suma oczek</b></div>
         <p>Czynsz liczony z sumy oczek z ostatniego rzutu.</p>
@@ -254,12 +286,12 @@ function fieldCardBody(field) {
     return `<div class="fc-special"><div class="fc-special__big">− ${money(field.amount)}</div><p>${esc(field.desc)} Pieniądze trafiają do banku.</p></div>`;
   }
   if (field.type === 'chance' || field.type === 'community') {
-    return `<div class="fc-special fc-special--deck"><div class="fc-special__icon">${fieldIcon(field)}</div><div class="fc-special__big">${field.type === 'chance' ? 'Wylosuj kartę szansy' : 'Wylosuj kartę kasy'}</div><p>Aplikacja sama wylosuje kartę po zeskanowaniu tego pola.</p></div>`;
+    return `<div class="fc-special fc-special--deck">${isLight ? '' : `<div class="fc-special__icon">${fieldIcon(field)}</div>`}<div class="fc-special__big">${field.type === 'chance' ? 'Wylosuj kartę szansy' : 'Wylosuj kartę kasy'}</div><p>Aplikacja sama wylosuje kartę po zeskanowaniu tego pola.</p></div>`;
   }
   return '';
 }
 
-function fieldCardHtml(field) {
+function fieldCardHtml(field, variant) {
   const head = fieldCardHead(field);
   const tint = field.buyable ? field.tint : '#F1EBDD';
   return `<div class="fcard-cut">
@@ -269,7 +301,7 @@ function fieldCardHtml(field) {
           <div class="fcard__kicker">${esc(head.kicker)}</div>
           <div class="fcard__name">${esc(field.name)}</div>
         </div>
-        <div class="fcard__body">${fieldCardBody(field)}</div>
+        <div class="fcard__body">${fieldCardBody(field, variant)}</div>
         <div class="fcard__qrrow">
           <div class="fcard__qr">${fieldQrSvg(field.index)}</div>
           <div class="fcard__qrnote"><strong>${field.cardCode}</strong><span>Zeskanuj tę kartę, gdy stanie twój pionek na polu ${field.cardCode}.</span></div>
@@ -279,7 +311,8 @@ function fieldCardHtml(field) {
   </div>`;
 }
 
-export function renderFieldCardsDoc() {
+export function renderFieldCardsDoc(variant = 'full') {
+  const v = normalizeVariant(variant);
   const pages = [];
   for (let i = 0; i < FIELDS.length; i += 9) pages.push(FIELDS.slice(i, i + 9));
   return pages
@@ -290,7 +323,7 @@ export function renderFieldCardsDoc() {
           <strong>Karty pól</strong>
           <span>${cards[0].cardCode}–${cards[cards.length - 1].cardCode} · wytnij po przerywanych liniach</span>
         </div>
-        <div class="cards-grid">${cards.map(fieldCardHtml).join('')}</div>
+        <div class="cards-grid">${cards.map((card) => fieldCardHtml(card, v)).join('')}</div>
         <div class="sheet__page-label">MONO HYBRYDA · Karty pól · arkusz ${index + 1}/${pages.length}</div>
       </div>
     </div>`,
@@ -302,11 +335,12 @@ export function renderFieldCardsDoc() {
 // Karty graczy
 // ---------------------------------------------------------------------------
 
-export function renderPlayerCardsDoc() {
+export function renderPlayerCardsDoc(variant = 'full') {
+  const v = normalizeVariant(variant);
   const cards = PLAYER_CARDS.map(
     (card) => `<div class="pcard-cut">
       <div class="pcard" style="--accent:${card.color};--accent-ink:${card.text};--accent-dark:${card.dark};">
-        <div class="pcard__glow" aria-hidden="true"></div>
+        ${v === 'full' ? '<div class="pcard__glow" aria-hidden="true"></div>' : ''}
         <div class="pcard__top">
           <span class="pcard__brand">MONO <b>HYBRYDA</b></span>
           <span class="pcard__kind">KARTA GRACZA</span>
@@ -348,10 +382,10 @@ export function renderPlayerCardsDoc() {
   </div>`;
 }
 
-export function renderPrintDoc(tab) {
-  if (tab === 'fields') return renderFieldCardsDoc();
-  if (tab === 'players') return renderPlayerCardsDoc();
-  return renderBoardDoc();
+export function renderPrintDoc(tab, variant = 'full') {
+  if (tab === 'fields') return renderFieldCardsDoc(variant);
+  if (tab === 'players') return renderPlayerCardsDoc(variant);
+  return renderBoardDoc(variant);
 }
 
 export { GROUPS };

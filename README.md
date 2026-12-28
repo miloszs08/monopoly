@@ -112,6 +112,12 @@ W aplikacji wybierz „Drukuj zestaw” (ekran startowy lub panel gry). Są trzy
 | Karty pól | 5 stron A4 pionowo | 40 kart | Skala 100%, marginesy brak, wyciąć po przerywanych liniach |
 | Karty graczy | 1 strona A4 pionowo | 6 kart | Skala 100%, marginesy brak, wyciąć po przerywanych liniach |
 
+Każdy zestaw ma trzy wersje do wyboru w widoku druku:
+
+- **Pełna** — kolory i ilustracje (jak dotąd).
+- **Monochromatyczna** — białe tła, czarne akcenty, ilustracje w odcieniach szarości. Do druku na czarno-białej drukarce.
+- **Okrojona** — bez ilustracji, ikon i teł, większy tekst i mocne kontury. Do taniego druku, zużywa najmniej tuszu.
+
 W oknie drukowania włącz tło i grafiki oraz wyłącz nagłówki i stopki. Przycisk „Drukuj / PDF” otwiera systemowe okno druku. Na komputerze można też zapisać PDF.
 
 ## Wdrożenie na darmowy hosting

@@ -344,6 +344,16 @@
   stroke-width: 2.1;
 }
 
+.bcell__group {
+  font-family: 'DM Mono', monospace;
+  font-size: 4.8pt;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: #2f3f38;
+}
+
 .bcell__art {
   flex: 0 0 auto;
   width: 40mm;
@@ -1047,6 +1057,297 @@
   color: #17352e;
 }
 
+/* --- Wersje wydruku: monochromatyczna i okrojona -------------------------- */
+
+.print-variants {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+}
+
+.print-tab--variant {
+  padding: 8px 13px;
+  font-size: 0.84rem;
+}
+
+/* Monochromatyczna: białe tła, czarne akcenty, ilustracje w szarości. */
+
+.print-doc--mono .bcell {
+  --fc: #1c1c1c !important;
+  --ftint: #ffffff !important;
+  --ft: #ffffff !important;
+}
+
+.print-doc--mono .bcell__ic,
+.print-doc--mono .bcell__art {
+  filter: grayscale(1) contrast(1.08);
+}
+
+.print-doc--mono .bcell__group {
+  color: #222222;
+}
+
+.print-doc--mono .center-art {
+  background: #ffffff !important;
+  color: #111111 !important;
+}
+
+.print-doc--mono .center-art__dots,
+.print-doc--mono .pcard__glow {
+  display: none;
+}
+
+.print-doc--mono .center-art__icon {
+  background: #ececec;
+  border: 0.3mm solid #111111;
+}
+
+.print-doc--mono .center-art__title span {
+  color: #111111;
+}
+
+.print-doc--mono .center-art__kicker,
+.print-doc--mono .center-art__text {
+  opacity: 1;
+}
+
+.print-doc--mono .fcard {
+  --fc: #1c1c1c !important;
+  --ft: #ffffff !important;
+  --ftint: #ffffff !important;
+  border-color: #111111;
+}
+
+.print-doc--mono .fcard__body {
+  background: #ffffff;
+}
+
+.print-doc--mono .fc-meta div {
+  background: #ffffff;
+  border-color: #555555;
+}
+
+.print-doc--mono .fc-rent,
+.print-doc--mono .fc-utility__rule,
+.print-doc--mono .fc-special p,
+.print-doc--mono .fc-utility p {
+  color: #111111;
+}
+
+/* Okrojona: bez ilustracji, ikon i teł. Białe tło, czarny tekst i mocne kontury. */
+
+.print-doc--light .bcell {
+  --fc: #ffffff !important;
+  --ftint: #ffffff !important;
+  --ft: #111111 !important;
+  background: #ffffff;
+  border: 0.4mm solid #111111;
+}
+
+.print-doc--light .bcell__strip {
+  background: #ffffff;
+  border-bottom: 0.5mm solid #111111;
+}
+
+.print-doc--light .bcell__body {
+  gap: 1mm;
+  padding: 0.7mm 1.2mm 0.9mm;
+}
+
+.print-doc--light .bcell__name,
+.print-doc--light .bcell--portrait .bcell__name {
+  font-size: 9.2pt;
+  line-height: 1.05;
+  color: #111111;
+}
+
+.print-doc--light .bcell__group {
+  font-size: 6pt;
+  color: #111111;
+}
+
+.print-doc--light .bcell__foot {
+  font-size: 7.6pt;
+  color: #111111;
+}
+
+.print-doc--light .bcell__foot b {
+  font-size: 7.4pt;
+}
+
+.print-doc--light .bcell__art,
+.print-doc--light .bcell__ic,
+.print-doc--light .center-art__dots,
+.print-doc--light .center-art__icon,
+.print-doc--light .fc-special__icon,
+.print-doc--light .fc-utility__icon,
+.print-doc--light .pcard__glow {
+  display: none;
+}
+
+.print-doc--light .center-art {
+  background: #ffffff !important;
+  color: #111111 !important;
+  border: 0.4mm solid #111111;
+}
+
+.print-doc--light .center-art__kicker,
+.print-doc--light .center-art__text {
+  opacity: 1;
+}
+
+.print-doc--light .center-art__title {
+  font-size: 33pt;
+  line-height: 0.95;
+}
+
+.print-doc--light .center-art__title span {
+  color: #111111;
+}
+
+.print-doc--light .center-art__text {
+  max-width: 92mm;
+  font-size: 10pt;
+  color: #111111;
+}
+
+.print-doc--light .fcard {
+  --fc: #ffffff !important;
+  --ft: #111111 !important;
+  --ftint: #ffffff !important;
+  border: 0.4mm solid #111111;
+}
+
+.print-doc--light .fcard__head {
+  background: #ffffff;
+  color: #111111;
+  border-bottom: 0.6mm solid #111111;
+}
+
+.print-doc--light .fcard__kicker {
+  opacity: 1;
+  font-size: 6pt;
+  color: #111111;
+}
+
+.print-doc--light .fcard__name {
+  font-size: 15pt;
+}
+
+.print-doc--light .fcard__body {
+  background: #ffffff;
+}
+
+.print-doc--light .fc-rent {
+  font-size: 7.6pt;
+  color: #111111;
+  border-bottom-color: #8a8a8a;
+}
+
+.print-doc--light .fc-rent:first-child {
+  color: #000000;
+}
+
+.print-doc--light .fc-rent b {
+  font-size: 8pt;
+  color: #000000;
+}
+
+.print-doc--light .fc-meta div {
+  background: #ffffff;
+  border-color: #555555;
+}
+
+.print-doc--light .fc-meta span {
+  font-size: 5.2pt;
+  color: #222222;
+}
+
+.print-doc--light .fc-meta b {
+  font-size: 7pt;
+}
+
+.print-doc--light .fc-special__big {
+  font-size: 14.5pt;
+}
+
+.print-doc--light .fc-special p {
+  font-size: 7.8pt;
+  color: #111111;
+}
+
+.print-doc--light .fc-utility__rule {
+  font-size: 7.4pt;
+  color: #111111;
+  border-bottom-color: #8a8a8a;
+}
+
+.print-doc--light .fc-utility__rule b {
+  font-size: 7.4pt;
+}
+
+.print-doc--light .fc-utility p {
+  font-size: 6.6pt;
+  color: #222222;
+}
+
+.print-doc--light .fcard__qr {
+  border-color: #111111;
+}
+
+.print-doc--light .fcard__qrnote strong {
+  font-size: 12.5pt;
+  color: #111111;
+}
+
+.print-doc--light .fcard__qrnote span {
+  color: #222222;
+}
+
+/* Karty graczy w obu wersjach: białe tło, czarny tekst i kontury. */
+
+.print-doc--mono .pcard,
+.print-doc--light .pcard {
+  background: #ffffff;
+  border: 0.3mm solid #111111;
+}
+
+.print-doc--mono .pcard *,
+.print-doc--light .pcard * {
+  color: #111111 !important;
+}
+
+.print-doc--mono .pcard::before,
+.print-doc--light .pcard::before {
+  background: #111111;
+}
+
+.print-doc--mono .pcard__kind,
+.print-doc--mono .pcard__name,
+.print-doc--light .pcard__kind,
+.print-doc--light .pcard__name {
+  border-color: #111111;
+}
+
+.print-doc--mono .pcard__qr,
+.print-doc--light .pcard__qr {
+  background: #ffffff;
+  border: 0.2mm solid #111111;
+}
+
+.print-doc--mono .pcards-quick,
+.print-doc--light .pcards-quick {
+  background: #ffffff;
+  border-color: #111111;
+}
+
+.print-doc--mono .pcards-quick li::marker,
+.print-doc--light .pcards-quick li::marker {
+  color: #111111;
+}
+
 /* ==========================================================================
    DRUK
    ========================================================================== */
@@ -1080,6 +1381,7 @@
   #overlay-root,
   .print-bar,
   .print-tabs,
+  .print-variants,
   .print-help,
   .print-foot {
     display: none !important;

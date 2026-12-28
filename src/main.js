@@ -45,7 +45,7 @@ import {
 import { parseCode } from './codes.js';
 import { playerQrSvg } from './qr.js';
 import { icon, fieldIcon } from './icons.js';
-import { PRINT_TABS, renderPrintDoc } from './print.js';
+import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js';
 
 const app = document.getElementById('app');
 const overlayRoot = document.getElementById('overlay-root');
@@ -108,6 +108,7 @@ let cameraRun = 0;
 const ui = {
   screen: 'landing',
   printTab: 'board',
+  printVariant: 'full',
   returnScreen: 'landing',
   panelHistoryOpen: false,
 };
@@ -859,6 +860,7 @@ function fitPrintPreviews() {
 
 function renderPrintView() {
   const tab = PRINT_TABS.find((item) => item.id === ui.printTab) ?? PRINT_TABS[0];
+  const variant = PRINT_VARIANTS.find((item) => item.id === ui.printVariant) ?? PRINT_VARIANTS[0];
   app.innerHTML = `<div class="print-view">
     <header class="print-bar">
       <button type="button" class="btn btn--ghost" data-action="print-back">${icon('arrowLeft')}<span>Wróć</span></button>
@@ -868,8 +870,11 @@ function renderPrintView() {
     <div class="print-tabs" role="tablist" aria-label="Co wydrukować">
       ${PRINT_TABS.map((item) => `<button type="button" role="tab" aria-selected="${item.id === tab.id}" class="print-tab${item.id === tab.id ? ' is-active' : ''}" data-action="print-tab" data-tab="${item.id}">${esc(item.label)} <small>${esc(item.meta)}</small></button>`).join('')}
     </div>
-    <p class="print-help">${esc(tab.help)} <strong>W oknie drukowania wyłącz nagłówki i stopki</strong> oraz włącz tło i grafiki, jeśli przeglądarka tego wymaga.</p>
-    <div class="print-doc" id="print-doc">${renderPrintDoc(tab.id)}</div>
+    <div class="print-variants" role="group" aria-label="Wersja wydruku">
+      ${PRINT_VARIANTS.map((item) => `<button type="button" aria-pressed="${item.id === variant.id}" class="print-tab print-tab--variant${item.id === variant.id ? ' is-active' : ''}" data-action="print-variant" data-variant="${item.id}">${esc(item.label)} <small>${esc(item.meta)}</small></button>`).join('')}
+    </div>
+    <p class="print-help">${esc(tab.help)} ${esc(variant.note)} <strong>W oknie drukowania wyłącz nagłówki i stopki</strong> oraz włącz tło i grafiki, jeśli przeglądarka tego wymaga.</p>
+    <div class="print-doc print-doc--${variant.id}" id="print-doc">${renderPrintDoc(tab.id, variant.id)}</div>
     <div class="print-foot">
       <button type="button" class="btn btn--ghost" data-action="print-back">${icon('arrowLeft')}<span>Wróć do aplikacji</span></button>
       <button type="button" class="btn btn--primary" data-action="print-now">${icon('printer')}<span>Drukuj / PDF</span></button>
@@ -896,6 +901,12 @@ function printTabAction(tab) {
   replaceHash(`druk/${HASH_BY_TAB[tab]}`);
   renderApp();
   window.scrollTo(0, 0);
+}
+
+function printVariantAction(variant) {
+  if (!PRINT_VARIANTS.some((item) => item.id === variant)) return;
+  ui.printVariant = variant;
+  renderApp();
 }
 
 function printBack() {
@@ -1918,6 +1929,9 @@ async function handleAction(action, target) {
       return;
     case 'print-tab':
       printTabAction(target.dataset.tab || 'board');
+      return;
+    case 'print-variant':
+      printVariantAction(target.dataset.variant || 'full');
       return;
     case 'print-now':
       window.print();
