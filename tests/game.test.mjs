@@ -139,25 +139,28 @@ test('zakup: brak środków, rezygnacja i dublet', () => {
   assertError(extraRoll(state), /po rozliczeniu/);
 });
 
-test('czynsz: skan cudzego pola od razu rozlicza postój', () => {
+test('czynsz: skan pola, karta płatnika i koniec tury', () => {
   const state = started();
   owner(state, 1, 'p1');
   setTurn(state, 'p2');
   state.players[1].position = 38;
 
-  const settled = scanField(state, 1);
-  assert.equal(settled.ok, true);
-  assert.equal(settled.action, 'rent-settled');
-  assert.equal(settled.rent.amount, 2);
-  assert.equal(state.phase, 'await_end', 'czynsz rozlicza się bez dodatkowego skanu');
-  assert.equal(state.pendingPayment, null);
-
-  assert.equal(state.players[1].balance, 1698, 'Piotr płaci 2 zł czynszu po premii za Start');
-  assert.equal(state.players[0].balance, 1502);
-  assert.equal(state.players[1].position, 1);
+  const due = scanField(state, 1);
+  assert.equal(due.ok, true);
+  assert.equal(due.action, 'rent-due');
+  assert.equal(state.phase, 'await_payment');
+  assert.equal(state.pendingPayment.amount, 2);
+  assert.equal(state.pendingPayment.toPlayerId, 'p1');
 
   assertError(scanField(state, 3), /Teraz nie skanujesz pola/);
-  assertError(scanPlayerCard(state, 2), /nie trzeba przykładać/);
+
+  assertError(scanPlayerCard(state, 1), /Tę płatność wnosi Piotr/);
+  assert.equal(scanPlayerCard(state, 2).ok, true);
+
+  assert.equal(state.players[1].balance, 1698);
+  assert.equal(state.players[0].balance, 1502);
+  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
 
   assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p1');
@@ -189,7 +192,7 @@ test('czynsz: podwojenie za całą grupę, dworce i media', () => {
   assert.equal(calculateRent(state, 1).amount, 10, 'czynsz z jednym domem');
 });
 
-test('media: gracz wybiera sumę oczek i od razu płaci czynsz', () => {
+test('media: gracz wybiera sumę oczek, a potem płaci kartą', () => {
   const state = started();
   owner(state, 12, 'p1');
   owner(state, 28, 'p1');
@@ -204,13 +207,14 @@ test('media: gracz wybiera sumę oczek i od razu płaci czynsz', () => {
 
   const chosen = chooseUtilitySum(state, 9);
   assert.equal(chosen.ok, true);
-  assert.equal(chosen.action, 'utility-rent-settled');
-  assert.equal(state.phase, 'await_end');
-  assert.equal(state.pendingPayment, null);
+  assert.equal(state.phase, 'await_payment');
+  assert.equal(state.pendingPayment.amount, 90, 'dwa media = 10 × 9 oczek');
+  assert.equal(state.pendingPayment.toPlayerId, 'p1');
 
-  assert.equal(state.players[1].balance, 1410, 'dwa media = 10 × 9 oczek');
+  assert.equal(scanPlayerCard(state, 2).ok, true);
+  assert.equal(state.players[1].balance, 1410);
   assert.equal(state.players[0].balance, 1590);
-  assertError(scanPlayerCard(state, 2), /nie trzeba przykładać/);
+  assert.equal(state.phase, 'await_end');
 });
 
 test('dublet daje dodatkowy ruch tego samego gracza', () => {
@@ -451,9 +455,12 @@ test('bankructwo: czynsz oddaje resztę i posesje właścicielowi, tura przechod
   state.players[0].position = 38;
   state.players[0].balance = 10;
 
-  const due = scanField(state, 1); // 38 -> 1, premia za Start +200, potem czynsz 250
-  assert.equal(due.action, 'rent-settled');
-  assert.equal(due.settled.action, 'bankrupt');
+  const due = scanField(state, 1); // 38 -> 1, przejście przez Start
+  assert.equal(due.action, 'rent-due');
+  assert.equal(state.pendingPayment.amount, 250);
+
+  const result = scanPlayerCard(state, 1);
+  assert.equal(result.action, 'bankrupt');
   assert.equal(state.players[0].active, false);
   assert.equal(state.players[1].balance, 1710, 'Piotr dostaje resztę 210 zł');
   assert.equal(state.players[2].balance, 1500);

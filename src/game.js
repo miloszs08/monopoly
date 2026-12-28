@@ -498,9 +498,8 @@ export function scanField(state, fieldIndex) {
     };
     state.pendingPurchase = null;
     state.pendingUtility = null;
-    const settled = settlePendingPayment(state);
-    if (!settled.ok) return settled;
-    return ok({ action: 'rent-settled', field, owner, rent, settled });
+    state.phase = 'await_payment';
+    return ok({ action: 'rent-due', field, owner, rent });
   }
 
   if (field.type === 'go' || field.type === 'jail' || field.type === 'freeparking') {
@@ -591,15 +590,8 @@ export function chooseUtilitySum(state, sum) {
     note: `${multiplier} × ${value} oczek`,
   };
   state.pendingUtility = null;
-  const settled = settlePendingPayment(state);
-  if (!settled.ok) return settled;
-  return ok({
-    action: 'utility-rent-settled',
-    amount: multiplier * value,
-    owner,
-    field,
-    settled,
-  });
+  state.phase = 'await_payment';
+  return ok({ action: 'utility-rent-due', amount: multiplier * value, owner, field });
 }
 
 // ---------------------------------------------------------------------------
