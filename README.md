@@ -1,12 +1,12 @@
 # MONO HYBRYDA
 
-Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami QR, a telefon jest wspólnym bankiem i sędzią. Kostki są prawdziwe — gracze rzucają nimi na stole i wpisują wynik w telefonie. Aplikacja jest w pełni statyczna (HTML, CSS, JavaScript), bez backendu i bez budowania.
+Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami QR, a telefon jest wspólnym bankiem i sędzią. Kostki są prawdziwe — gracze rzucają nimi na stole, przesuwają pionki, a telefon rozlicza pieniądze po zeskanowaniu karty pola. Aplikacja nie musi znać wyniku rzutu. Aplikacja jest w pełni statyczna (HTML, CSS, JavaScript), bez backendu i bez budowania.
 
 ## Analiza pomysłu
 
 **Co robi telefon**
 
-- zapisuje wynik rzutu prawdziwymi kostkami, wykrywa dublet i pilnuje kolejki,
+- pilnuje kolejki i pokazuje przyciski: skan pola, dublet, koniec tury, zarządzanie posesjami,
 - zapisuje salda, właścicieli posesji, domy i hotele,
 - rozlicza zakupy, czynsze, podatki, karty i więzienie,
 - wykrywa bankructwo i kończy grę,
@@ -36,11 +36,11 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 
 - Ekran startowy, lobby z dodawaniem i usuwaniem graczy (2–6 osób), imiona, wybór kart.
 - Dodawanie gracza przez kamerę, zdjęcie QR albo kod ręczny (`P1`–`P6`).
-- Rzut prawdziwymi kostkami: gracz wybiera oba oczka w telefonie, a aplikacja sama wykrywa dublet (dodatkowy rzut), trzeci dublet (więzienie) i sumę dla mediów.
-- Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`), odrzucanie złej karty z komunikatem.
+- Ruch bez wpisywania kostek: gracz rzuca prawdziwymi kostkami, przesuwa pionek i skanuje pole, na którym stanął. Po rozliczeniu wybiera „Dublet — rzucam jeszcze raz” albo „Zakończ turę”. Trzeci dublet wysyła do więzienia przycisk w panelu.
+- Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`). Premia za Start (200 zł) dolicza się sama, gdy zeskanowane pole ma niższy numer niż poprzednie.
 - Zakup posesji przez przyłożenie karty gracza, opcja „Nie kupuję”.
-- Automatyczny czynsz (z domami/hotelem, dworce i media), podatki i karty z opłatą — potwierdzane kartą płatnika.
-- Więzienie: dublet zwalnia od razu, bez dubletu wybór „zapłać 50 zł” albo „zostań”; trzecia nieudana próba wymusza kaucję.
+- Automatyczny czynsz (z domami/hotelem, dworce i media), podatki i karty z opłatą — potwierdzane kartą płatnika. Przy mediach gracz wybiera sumę oczek z rzutu przyciskami, a aplikacja liczy czynsz.
+- Więzienie: gracz wychodzi dubletem albo płaci 50 zł kaucji kartą gracza, potem skanuje pole, na którym stanął pionek. Może też zostać i zakończyć turę.
 - Karty Szansa i Kasa Społeczna losowane w aplikacji (talie po 12 kart).
 - Bankructwo: dług wobec gracza przechodzi z gotówką i posesjami na właściciela, dług wobec banku wraca do banku. Gra kończy się, gdy zostaje jeden aktywny gracz.
 - Panel boczny: budowa/sprzedaż domów, hotel, zastaw i wykup zastawu, gracze, historia ruchów, dostęp do druku i zasad, nowa gra.
@@ -84,11 +84,11 @@ Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być
 
 1. „Nowa gra” → dodaj graczy: zeskanuj kartę gracza (albo wpisz `P1`–`P6`) i podaj imię.
 2. „Rozpocznij grę”. Telefon pokazuje, kto rzuca.
-3. Rzuć prawdziwymi kostkami na stole, wybierz oba oczka w telefonie i przesuń pionek na planszy.
+3. Rzuć prawdziwymi kostkami na stole i przesuń pionek na planszy.
 4. Zeskanuj kartę pola, na którym stanął pionek.
 5. Jeśli pole jest wolne: przyłóż swoją kartę gracza, aby kupić, albo wybierz „Nie kupuję”.
 6. Jeśli pole należy do kogoś innego: niech płatnik przyłoży swoją kartę. Czynsz przejdzie automatycznie.
-7. Na własnym polu lub przed rzutem otwórz „Panel”, aby budować, sprzedawać i zastawiać.
+7. Na początku tury lub po rozliczeniu postoju otwórz „Panel”, aby budować, sprzedawać, zastawiać i wykupować. Jeśli po rozliczeniu wypadł dublet, wybierz „Dublet — rzucam jeszcze raz”. W przeciwnym razie wybierz „Zakończ turę”.
 
 Standardowe kroki nie wymagają dodatkowego potwierdzania: skan karty jest potwierdzeniem. Panel służy tylko do rzeczy dodatkowych.
 
@@ -147,7 +147,7 @@ src/board-art.js         ilustracje SVG pól planszy do druku
 scripts/serve.mjs        prosty serwer statyczny (bez zależności)
 vendor/                  lokalne biblioteki QR + ich licencje
 assets/fonts/            lokalne fonty + licencje OFL
-tests/game.test.mjs      21 testów logiki (Node test runner)
+tests/game.test.mjs      22 testy logiki (Node test runner)
 ```
 
 ## Testy
@@ -156,7 +156,7 @@ tests/game.test.mjs      21 testów logiki (Node test runner)
 npm test
 ```
 
-Uruchamia 21 testów logiki gry: lobby, start, kości, dublet, więzienie, zakup, czynsz, podatki, karty, budowa, sprzedaż, zastaw, bankructwo i koniec gry.
+Uruchamia 22 testy logiki gry: lobby, start, skan pola, dublet, więzienie, zakup, czynsz, media, podatki, karty, budowa, sprzedaż, zastaw, bankructwo i koniec gry.
 
 Testy przeglądarkowe (Playwright + Chrome) zostały wykonane podczas tworzenia prototypu: przepływ lobby → gra → skan → zakup → czynsz → bankructwo, więzienie, panel, modale, wydruk PDF (4 strony planszy poziom, 5 stron kart pól pion, 1 strona kart graczy pion) oraz układ na szerokościach 360, 390, 768 i 1440 px. Nie są dołączone do repozytorium, bo wymagają lokalnego Chrome i pakietu `playwright-core`.
 

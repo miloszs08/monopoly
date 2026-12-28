@@ -16,7 +16,7 @@ import {
   formatMoney,
 } from './data.js';
 
-const MANAGED_PHASES = ['await_roll', 'await_end'];
+const MANAGED_PHASES = ['await_move', 'await_end'];
 
 // ---------------------------------------------------------------------------
 // Pomocnicze
@@ -39,13 +39,9 @@ export function createLobbyState() {
     turn: 1,
     phase: 'lobby',
     ownership: {},
-    pendingLanding: null,
     pendingPurchase: null,
     pendingPayment: null,
-    pendingRoll: null,
-    lastDice: null,
-    pendingExtraRoll: false,
-    doublesCount: 0,
+    pendingUtility: null,
     decks: { chance: [], community: [] },
     deckIndexes: { chance: 0, community: 0 },
     log: [],
@@ -102,14 +98,9 @@ function houseWord(count) {
 }
 
 function clearPending(state) {
-  state.pendingLanding = null;
   state.pendingPurchase = null;
   state.pendingPayment = null;
-  state.pendingRoll = null;
-}
-
-function randomDie() {
-  return Math.floor(Math.random() * 6) + 1;
+  state.pendingUtility = null;
 }
 
 function shuffle(list, rng) {
@@ -119,16 +110,6 @@ function shuffle(list, rng) {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
-}
-
-function normaliseDice(forced) {
-  if (!forced) return { d1: randomDie(), d2: randomDie() };
-  const d1 = Number(forced.d1);
-  const d2 = Number(forced.d2);
-  if (![d1, d2].every((value) => Number.isInteger(value) && value >= 1 && value <= 6)) {
-    return null;
-  }
-  return { d1, d2 };
 }
 
 // ---------------------------------------------------------------------------
@@ -186,14 +167,11 @@ export function startGame(state, rng = Math.random) {
   }
 
   state.status = 'playing';
-  state.phase = 'await_roll';
+  state.phase = 'await_move';
   state.turn = 1;
   state.currentPlayerId = state.players[0].id;
   state.ownership = {};
   clearPending(state);
-  state.pendingExtraRoll = false;
-  state.doublesCount = 0;
-  state.lastDice = null;
   state.log = [];
   state.logSeq = 0;
   state.winnerId = null;
@@ -230,7 +208,7 @@ export function ownsFullGroup(state, ownerId, group) {
   );
 }
 
-export function calculateRent(state, fieldIndex, diceSum = state.lastDice?.sum) {
+export function calculateRent(state, fieldIndex, diceSum = null) {
   const field = FIELD_BY_INDEX.get(fieldIndex);
   const ownership = state.ownership[fieldIndex];
   if (!field || !ownership) return { amount: 0, label: 'Brak właściciela' };
@@ -264,9 +242,12 @@ export function calculateRent(state, fieldIndex, diceSum = state.lastDice?.sum) 
       (candidate) =>
         candidate.type === 'utility' && state.ownership[candidate.index]?.ownerId === ownership.ownerId,
     ).length;
-    const sum = Number.isFinite(Number(diceSum)) ? Number(diceSum) : 7;
     const multiplier = count >= 2 ? 10 : 4;
-    return { amount: multiplier * sum, label: `${multiplier} × ${sum} oczek` };
+    const sum = Number.isFinite(Number(diceSum)) && Number(diceSum) > 0 ? Number(diceSum) : null;
+    return {
+      amount: sum ? multiplier * sum : 0,
+      label: sum ? `${multiplier} × ${sum} oczek` : `${multiplier} × suma oczek`,
+    };
   }
 
   return { amount: 0, label: 'Brak czynszu' };
@@ -280,8 +261,6 @@ function finishGame(state, winner) {
   state.status = 'finished';
   state.phase = 'finished';
   state.winnerId = winner?.id ?? null;
-  state.pendingExtraRoll = false;
-  state.doublesCount = 0;
   clearPending(state);
   addLog(
     state,
@@ -297,38 +276,8 @@ function sendToJail(state, player) {
   player.position = JAIL_POSITION;
   player.inJail = true;
   player.jailRolls = 0;
-  state.pendingExtraRoll = false;
-  state.doublesCount = 0;
   clearPending(state);
   addLog(state, `${player.name} trafia do więzienia.`, { kind: 'jail', playerId: player.id });
-}
-
-function moveAndLand(state, player, steps) {
-  const raw = player.position + steps;
-  const target = raw % 40;
-  const passedStart = raw >= 40;
-
-  player.position = target;
-  state.pendingLanding = target;
-  state.pendingPurchase = null;
-  state.pendingPayment = null;
-  state.pendingRoll = null;
-  state.phase = 'await_field';
-
-  if (passedStart) {
-    player.balance += START_SALARY;
-    addLog(state, `${player.name} przechodzi przez Start i odbiera ${formatMoney(START_SALARY)}.`, {
-      kind: 'money-in',
-      amount: START_SALARY,
-      playerId: player.id,
-    });
-  }
-
-  const field = FIELD_BY_INDEX.get(target);
-  addLog(state, `${player.name} zatrzymuje się na polu: ${field.name} (${field.cardCode}).`, {
-    kind: 'move',
-    playerId: player.id,
-  });
 }
 
 function nextActivePlayerId(state, fromPlayerId) {
@@ -341,33 +290,15 @@ function nextActivePlayerId(state, fromPlayerId) {
   return null;
 }
 
-/** Kończy turę lub zostawia przy stole tego samego gracza, jeśli miał dublet. */
-function finishTurnAfterAction(state) {
+/** Po rozliczeniu postoju gracz decyduje: dublet (dodatkowy ruch) albo koniec tury. */
+function finishAction(state) {
   if (state.status !== 'playing') return;
   clearPending(state);
-  const player = currentPlayer(state);
-
-  if (
-    state.pendingExtraRoll &&
-    player?.active &&
-    !player.inJail &&
-    state.doublesCount > 0
-  ) {
-    state.phase = 'await_roll';
-    addLog(state, `${player.name} ma dublet i rzuca ponownie.`, {
-      kind: 'roll',
-      playerId: player.id,
-    });
-    return;
-  }
-
-  endTurn(state);
+  state.phase = 'await_end';
 }
 
 function endTurn(state) {
   clearPending(state);
-  state.pendingExtraRoll = false;
-  state.doublesCount = 0;
 
   const nextId = nextActivePlayerId(state, state.currentPlayerId);
   if (!nextId) {
@@ -377,91 +308,38 @@ function endTurn(state) {
   }
   state.currentPlayerId = nextId;
   state.turn += 1;
-  state.phase = 'await_roll';
+  state.phase = 'await_move';
 }
 
-export function rollDice(state, forced = null) {
-  if (state.status !== 'playing' || state.phase !== 'await_roll') {
-    return fail('Teraz nie można rzucić kośćmi.');
+/** Gracz wyrzucił dublet: ten sam gracz rzuca i skanuje pole jeszcze raz. */
+export function extraRoll(state) {
+  if (state.status !== 'playing' || state.phase !== 'await_end') {
+    return fail('Dodatkowy rzut można wybrać tylko po rozliczeniu postoju.');
   }
   const player = currentPlayer(state);
   if (!player?.active) return fail('Brak aktywnego gracza.');
-
-  const rolled = normaliseDice(forced);
-  if (!rolled) return fail('Kostki muszą mieć wartości od 1 do 6.');
-
-  const dice = {
-    d1: rolled.d1,
-    d2: rolled.d2,
-    sum: rolled.d1 + rolled.d2,
-    isDouble: rolled.d1 === rolled.d2,
-  };
-  state.lastDice = dice;
-
-  addLog(state, `${player.name} rzuca ${dice.d1} + ${dice.d2} = ${dice.sum}.`, {
+  if (player.inJail) return fail('W więzieniu nie ma dodatkowego rzutu.');
+  clearPending(state);
+  state.phase = 'await_move';
+  addLog(state, `${player.name} ma dublet i rzuca ponownie.`, {
     kind: 'roll',
     playerId: player.id,
   });
+  return ok({ action: 'extra-roll' });
+}
 
-  if (player.inJail) {
-    state.pendingExtraRoll = false;
-    state.doublesCount = 0;
-
-    if (dice.isDouble) {
-      player.inJail = false;
-      player.jailRolls = 0;
-      addLog(state, `${player.name} wyrzuca dublet i wychodzi z więzienia.`, {
-        kind: 'jail',
-        playerId: player.id,
-      });
-      moveAndLand(state, player, dice.sum);
-      return ok({ action: 'jail-exit-move', dice });
-    }
-
-    player.jailRolls += 1;
-    if (player.jailRolls >= 3) {
-      state.pendingPayment = {
-        amount: JAIL_FINE,
-        toPlayerId: null,
-        reason: 'jail',
-        fieldIndex: null,
-        note: 'Kaucja za wyjście z więzienia',
-      };
-      state.pendingRoll = dice;
-      state.pendingLanding = null;
-      state.phase = 'await_payment';
-      addLog(state, `${player.name} nie wyrzucił dubletu w trzeciej próbie. Musi zapłacić kaucję.`, {
-        kind: 'jail',
-        playerId: player.id,
-      });
-      return ok({ action: 'jail-fine-due', dice });
-    }
-
-    state.pendingRoll = dice;
-    state.pendingLanding = null;
-    state.phase = 'jail_choice';
-    return ok({ action: 'jail-choice', dice });
+/** Trzeci dublet z rzędu: gracz idzie do więzienia, a tura przechodzi dalej. */
+export function goToJail(state) {
+  if (state.status !== 'playing' || !MANAGED_PHASES.includes(state.phase)) {
+    return fail('Do więzienia można wysłać tylko na początku tury albo po rozliczeniu postoju.');
   }
-
-  if (dice.isDouble) {
-    state.doublesCount += 1;
-    if (state.doublesCount >= 3) {
-      addLog(state, `${player.name} wyrzuca trzeciego dubleta z rzędu.`, {
-        kind: 'jail',
-        playerId: player.id,
-      });
-      sendToJail(state, player);
-      endTurn(state);
-      return ok({ action: 'triple-double-jail', dice });
-    }
-    state.pendingExtraRoll = true;
-  } else {
-    state.doublesCount = 0;
-    state.pendingExtraRoll = false;
-  }
-
-  moveAndLand(state, player, dice.sum);
-  return ok({ action: 'move', dice });
+  const player = currentPlayer(state);
+  if (!player?.active) return fail('Brak aktywnego gracza.');
+  if (player.inJail) return fail('Ten gracz już jest w więzieniu.');
+  addLog(state, `${player.name} idzie do więzienia.`, { kind: 'jail', playerId: player.id });
+  sendToJail(state, player);
+  endTurn(state);
+  return ok({ action: 'jail' });
 }
 
 // ---------------------------------------------------------------------------
@@ -499,7 +377,7 @@ function applyCardEffect(state, player, card, deckKey) {
       amount: effect.amount,
       playerId: player.id,
     });
-    finishTurnAfterAction(state);
+    finishAction(state);
     return ok({ action: 'card-receive', card, amount: effect.amount });
   }
 
@@ -511,7 +389,7 @@ function applyCardEffect(state, player, card, deckKey) {
       amount: START_SALARY,
       playerId: player.id,
     });
-    finishTurnAfterAction(state);
+    finishAction(state);
     return ok({ action: 'card-start', card, amount: START_SALARY });
   }
 
@@ -524,15 +402,15 @@ function applyCardEffect(state, player, card, deckKey) {
       note: card.text,
       deck: deckKey,
     };
-    state.pendingLanding = null;
     state.pendingPurchase = null;
+    state.pendingUtility = null;
     state.phase = 'await_payment';
     return ok({ action: 'card-pay-pending', card, amount: effect.amount });
   }
 
   if (effect.type === 'jail') {
     sendToJail(state, player);
-    finishTurnAfterAction(state);
+    finishAction(state);
     return ok({ action: 'card-jail', card });
   }
 
@@ -540,35 +418,51 @@ function applyCardEffect(state, player, card, deckKey) {
 }
 
 export function scanField(state, fieldIndex) {
-  if (state.status !== 'playing' || state.phase !== 'await_field') {
-    return fail('Teraz nie trzeba skanować karty pola.');
+  if (state.status !== 'playing' || state.phase !== 'await_move') {
+    return fail('Teraz nie skanujesz pola. Najpierw rozlicz bieżącą płatność albo zakończ turę.');
   }
   const player = currentPlayer(state);
-  const expectedIndex = state.pendingLanding;
   const field = FIELD_BY_INDEX.get(Number(fieldIndex));
-  if (!player || !field) return fail('Nieprawidłowe pole.');
-  if (field.index !== expectedIndex) {
-    const expectedField = FIELD_BY_INDEX.get(expectedIndex);
-    return fail(
-      `To karta pola ${field.name} (${field.cardCode}). Zeskanuj kartę pola, na którym stoisz: ${expectedField.name} (${expectedField.cardCode}).`,
-    );
+  if (!player?.active) return fail('Brak aktywnego gracza.');
+  if (!field) return fail('Nieprawidłowe pole.');
+
+  if (player.inJail) {
+    if (field.index === JAIL_POSITION) {
+      return fail('Jesteś w więzieniu. Po dubletcie albo kaucji skanuj pole, na którym stanie pionek.');
+    }
+    player.inJail = false;
+    player.jailRolls = 0;
+    addLog(state, `${player.name} wychodzi z więzienia.`, { kind: 'jail', playerId: player.id });
   }
+
+  const previousPosition = player.position;
+  player.position = field.index;
+  if (field.index < previousPosition) {
+    player.balance += START_SALARY;
+    addLog(state, `${player.name} przechodzi przez Start i odbiera ${formatMoney(START_SALARY)}.`, {
+      kind: 'money-in',
+      amount: START_SALARY,
+      playerId: player.id,
+    });
+  }
+  addLog(state, `${player.name} zatrzymuje się na polu: ${field.name} (${field.cardCode}).`, {
+    kind: 'move',
+    playerId: player.id,
+  });
 
   const ownership = state.ownership[field.index];
 
   if (field.buyable) {
     if (!ownership) {
       state.pendingPurchase = field.index;
-      state.pendingLanding = null;
+      state.pendingPayment = null;
+      state.pendingUtility = null;
       state.phase = 'await_purchase';
       return ok({ action: 'purchase-pending', field });
     }
 
     if (ownership.ownerId === player.id) {
-      state.pendingLanding = null;
-      state.pendingPurchase = null;
-      state.pendingPayment = null;
-      state.phase = 'await_end';
+      finishAction(state);
       addLog(state, `${player.name} stoi na własnej posesji: ${field.name}.`, {
         kind: 'info',
         playerId: player.id,
@@ -582,8 +476,16 @@ export function scanField(state, fieldIndex) {
         kind: 'info',
         playerId: player.id,
       });
-      finishTurnAfterAction(state);
+      finishAction(state);
       return ok({ action: 'rent-skipped', field });
+    }
+
+    if (field.type === 'utility') {
+      state.pendingUtility = { fieldIndex: field.index, ownerId: owner.id };
+      state.pendingPurchase = null;
+      state.pendingPayment = null;
+      state.phase = 'await_utility';
+      return ok({ action: 'utility-due', field, owner });
     }
 
     const rent = calculateRent(state, field.index);
@@ -594,22 +496,20 @@ export function scanField(state, fieldIndex) {
       fieldIndex: field.index,
       note: rent.label,
     };
-    state.pendingLanding = null;
     state.pendingPurchase = null;
+    state.pendingUtility = null;
     state.phase = 'await_payment';
     return ok({ action: 'rent-due', field, owner, rent });
   }
 
-  state.pendingLanding = null;
-
   if (field.type === 'go' || field.type === 'jail' || field.type === 'freeparking') {
-    finishTurnAfterAction(state);
+    finishAction(state);
     return ok({ action: 'noop', field });
   }
 
   if (field.type === 'gotojail') {
     sendToJail(state, player);
-    finishTurnAfterAction(state);
+    finishAction(state);
     return ok({ action: 'go-to-jail', field });
   }
 
@@ -622,6 +522,7 @@ export function scanField(state, fieldIndex) {
       note: field.name,
     };
     state.pendingPurchase = null;
+    state.pendingUtility = null;
     state.phase = 'await_payment';
     return ok({ action: 'tax-due', field, amount: field.amount });
   }
@@ -652,16 +553,45 @@ export function declinePurchase(state) {
     kind: 'info',
     playerId: player.id,
   });
-  finishTurnAfterAction(state);
+  finishAction(state);
   return ok();
 }
 
 export function endTurnAction(state) {
-  if (state.status !== 'playing' || state.phase !== 'await_end') {
-    return fail('Nie ma teraz tury do zakończenia.');
+  if (state.status !== 'playing' || !MANAGED_PHASES.includes(state.phase)) {
+    return fail('Nie ma teraz tury do zakończenia. Najpierw rozlicz płatność albo decyzję.');
   }
-  finishTurnAfterAction(state);
+  endTurn(state);
   return ok();
+}
+
+/** Gracz wybiera sumę oczek z rzutu kostkami, żeby rozliczyć czynsz za media. */
+export function chooseUtilitySum(state, sum) {
+  if (state.status !== 'playing' || state.phase !== 'await_utility') {
+    return fail('Teraz nie ma czynszu za media.');
+  }
+  const pending = state.pendingUtility;
+  const field = pending ? FIELD_BY_INDEX.get(pending.fieldIndex) : null;
+  const payer = currentPlayer(state);
+  const owner = pending ? getPlayer(state, pending.ownerId) : null;
+  const value = Number(sum);
+  if (!field || !payer || !owner) return fail('Brak danych do rozliczenia czynszu.');
+  if (!Number.isInteger(value) || value < 2 || value > 12) return fail('Suma oczek musi wynosić od 2 do 12.');
+
+  const ownedCount = FIELDS.filter(
+    (candidate) => candidate.type === 'utility' && state.ownership[candidate.index]?.ownerId === owner.id,
+  ).length;
+  const multiplier = ownedCount >= 2 ? 10 : 4;
+  state.pendingPayment = {
+    amount: multiplier * value,
+    toPlayerId: owner.id,
+    reason: 'rent',
+    fieldIndex: field.index,
+    note: `${multiplier} × ${value} oczek`,
+  };
+  state.pendingUtility = null;
+  state.phase = 'await_payment';
+  return ok({ action: 'utility-rent-due', amount: multiplier * value, owner, field });
 }
 
 // ---------------------------------------------------------------------------
@@ -713,8 +643,6 @@ function processBankruptcy(state, payer, creditorId) {
 
   payer.balance = 0;
   payer.active = false;
-  state.pendingExtraRoll = false;
-  state.doublesCount = 0;
   clearPending(state);
 
   const survivors = activePlayers(state);
@@ -746,7 +674,6 @@ function settlePendingPayment(state) {
   const recipient = payment.toPlayerId ? getPlayer(state, payment.toPlayerId) : null;
   const field = payment.fieldIndex != null ? FIELD_BY_INDEX.get(payment.fieldIndex) : null;
   const reason = payment.reason;
-  const pendingRoll = state.pendingRoll;
 
   player.balance -= amount;
   if (recipient) recipient.balance += amount;
@@ -769,31 +696,10 @@ function settlePendingPayment(state) {
       amount: -amount,
       playerId: player.id,
     });
-  } else if (reason === 'jail') {
-    addLog(state, `${player.name} płaci ${formatMoney(amount)} kaucji.`, {
-      kind: 'money-out',
-      amount: -amount,
-      playerId: player.id,
-    });
   }
 
-  state.pendingPayment = null;
-  state.pendingRoll = null;
-  state.pendingLanding = null;
-  state.pendingPurchase = null;
-
-  if (reason === 'jail') {
-    player.inJail = false;
-    player.jailRolls = 0;
-    addLog(state, `${player.name} wychodzi z więzienia i przesuwa się o ${pendingRoll.sum} pól.`, {
-      kind: 'jail',
-      playerId: player.id,
-    });
-    moveAndLand(state, player, pendingRoll.sum);
-    return ok({ action: 'paid-jail', amount });
-  }
-
-  finishTurnAfterAction(state);
+  clearPending(state);
+  finishAction(state);
   return ok({ action: 'paid', amount, reason });
 }
 
@@ -833,7 +739,7 @@ export function scanPlayerCard(state, cardNumber) {
       amount: -field.price,
       playerId: player.id,
     });
-    finishTurnAfterAction(state);
+    finishAction(state);
     return ok({ action: 'bought', field, price: field.price });
   }
 
@@ -848,53 +754,32 @@ export function scanPlayerCard(state, cardNumber) {
   return settlePendingPayment(state);
 }
 
-/**
- * Skrót dla przycisku „zapłać kaucję i wyjdź”: jedna karta gracza załatwia
- * wybór i płatność. Błędna karta nie zmienia stanu gry.
- */
-export function scanJailExit(state, cardNumber) {
-  if (state.status !== 'playing' || state.phase !== 'jail_choice') {
-    return fail('Teraz nie ma wyboru w więzieniu.');
+/** Kaucja za wyjście z więzienia: kartę gracza przykłada gracz, który jest w więzieniu. */
+export function payJailBail(state, cardNumber) {
+  if (state.status !== 'playing' || state.phase !== 'await_move') {
+    return fail('Kaucję można zapłacić tylko na początku swojej tury.');
   }
   const player = currentPlayer(state);
   if (!player?.active) return fail('Brak aktywnego gracza.');
+  if (!player.inJail) return fail('Ten gracz nie jest w więzieniu.');
   if (Number(cardNumber) !== player.cardNumber) {
     const other = getPlayerByCardNumber(state, cardNumber);
     return fail(
       `Kaucję płaci ${player.name} (karta ${player.cardCode}). Przyłożono kartę ${other?.name ?? 'innego gracza'}.`,
     );
   }
-  const choice = jailChoice(state, 'pay');
-  if (!choice.ok) return choice;
-  return scanPlayerCard(state, cardNumber);
-}
-
-export function jailChoice(state, choice) {
-  if (state.status !== 'playing' || state.phase !== 'jail_choice') {
-    return fail('Teraz nie ma wyboru w więzieniu.');
+  if (player.balance < JAIL_FINE) {
+    return fail(`Brakuje ${formatMoney(JAIL_FINE - player.balance)} na kaucję. Zastaw coś w panelu i spróbuj jeszcze raz.`);
   }
-  const player = currentPlayer(state);
-  if (!player) return fail('Brak aktywnego gracza.');
-
-  if (choice === 'stay') {
-    addLog(state, `${player.name} zostaje w więzieniu.`, { kind: 'jail', playerId: player.id });
-    finishTurnAfterAction(state);
-    return ok({ action: 'stayed' });
-  }
-
-  if (choice === 'pay') {
-    state.pendingPayment = {
-      amount: JAIL_FINE,
-      toPlayerId: null,
-      reason: 'jail',
-      fieldIndex: null,
-      note: 'Kaucja za wyjście z więzienia',
-    };
-    state.phase = 'await_payment';
-    return ok({ action: 'jail-fine-pending' });
-  }
-
-  return fail('Nieznany wybór.');
+  player.balance -= JAIL_FINE;
+  player.inJail = false;
+  player.jailRolls = 0;
+  addLog(state, `${player.name} płaci ${formatMoney(JAIL_FINE)} kaucji i wychodzi z więzienia.`, {
+    kind: 'money-out',
+    amount: -JAIL_FINE,
+    playerId: player.id,
+  });
+  return ok({ action: 'paid-bail', amount: JAIL_FINE });
 }
 
 // ---------------------------------------------------------------------------
@@ -903,7 +788,7 @@ export function jailChoice(state, choice) {
 
 function requireManagedField(state, fieldIndex) {
   if (!canManageNow(state)) {
-    return { error: 'Zarządzać posesjami można przed rzutem lub po postoju na własnym polu.' };
+    return { error: 'Zarządzać posesjami można na początku tury lub po rozliczeniu postoju.' };
   }
   const player = currentPlayer(state);
   const field = FIELD_BY_INDEX.get(Number(fieldIndex));

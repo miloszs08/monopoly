@@ -23,19 +23,20 @@ import {
   canManageNow,
   createLobbyState,
   currentPlayer,
+  chooseUtilitySum,
   declinePurchase,
   endTurnAction,
+  extraRoll,
   getPlayer,
   getPlayerByCardNumber,
-  jailChoice,
+  goToJail,
   mortgageCost,
   mortgageProperty,
   ownsFullGroup,
+  payJailBail,
   playerProperties,
   removePlayer,
-  rollDice,
   scanField,
-  scanJailExit,
   scanPlayerCard,
   sellBuilding,
   startGame,
@@ -60,12 +61,11 @@ const PIPS = {
 };
 
 const PHASE_LABELS = {
-  await_roll: 'Rzut kośćmi',
-  await_field: 'Skan pola',
+  await_move: 'Ruch',
   await_purchase: 'Zakup',
   await_payment: 'Płatność',
-  await_end: 'Koniec ruchu',
-  jail_choice: 'Więzienie',
+  await_utility: 'Czynsz za media',
+  await_end: 'Koniec tury',
 };
 
 const HASH_BY_TAB = { board: 'plansza', fields: 'karty-pol', players: 'karty-graczy' };
@@ -109,12 +109,7 @@ const ui = {
   printTab: 'board',
   returnScreen: 'landing',
   panelHistoryOpen: false,
-  dice: { d1: null, d2: null },
 };
-
-function resetDiceInput() {
-  ui.dice = { d1: null, d2: null };
-}
 
 // ---------------------------------------------------------------------------
 // Stan, zapis i adres widoku (hash)
@@ -130,8 +125,7 @@ function validateState(saved) {
     if (!saved.players.some((player) => player.id === saved.currentPlayerId && player.active)) return false;
     if (saved.phase === 'await_payment' && !saved.pendingPayment) return false;
     if (saved.phase === 'await_purchase' && saved.pendingPurchase == null) return false;
-    if (saved.phase === 'await_field' && saved.pendingLanding == null) return false;
-    if (saved.phase === 'jail_choice' && !saved.pendingRoll) return false;
+    if (saved.phase === 'await_utility' && !saved.pendingUtility) return false;
   }
   if (saved.status === 'finished' && !saved.winnerId) return false;
   return true;
@@ -230,36 +224,13 @@ function pipsHtml(value) {
   return Array.from({ length: 9 }, (_, index) => `<i${active.includes(index) ? ' class="on"' : ''}></i>`).join('');
 }
 
-function dieHtml(value, size = '') {
-  const number = Number(value);
-  return `<span class="die${size ? ` die--${size}` : ''}" role="img" aria-label="${number} na kostce">${pipsHtml(number)}</span>`;
-}
-
-function diceResultHtml(dice, label = 'Wynik rzutu') {
-  if (!dice) return '';
-  return `<div class="dice-result" aria-label="${esc(label)}: ${dice.sum}">
-    <div class="dice-pair">${dieHtml(dice.d1)}${dieHtml(dice.d2)}</div>
-    <div class="dice-result__label"><span>${esc(label)}</span><strong>${dice.sum}</strong>${dice.isDouble ? '<small>dublet</small>' : ''}</div>
-  </div>`;
-}
-
-function dicePickerHtml() {
-  const row = (die, label) => `<div class="dice-input__row">
-      <span class="dice-input__label">${label}</span>
-      <div class="dice-input__options" role="group" aria-label="${label}">
-        ${[1, 2, 3, 4, 5, 6].map((value) => `<button type="button" class="die-option${ui.dice[`d${die}`] === value ? ' is-selected' : ''}" data-action="die-set" data-die="${die}" data-value="${value}" aria-pressed="${ui.dice[`d${die}`] === value}" aria-label="${label}: ${value}">${pipsHtml(value)}</button>`).join('')}
-      </div>
-    </div>`;
-  const { d1, d2 } = ui.dice;
-  const both = d1 != null && d2 != null;
-  const sum = both ? d1 + d2 : null;
-  const isDouble = both && d1 === d2;
-  return `<div class="dice-input" aria-label="Wpisz wynik z prawdziwych kostek">
-    ${row(1, 'Kostka 1')}
-    ${row(2, 'Kostka 2')}
-    <div class="dice-input__sum" aria-live="polite">
-      ${both ? `<span>Suma</span><strong>${sum}</strong>${isDouble ? '<small>dublet</small>' : ''}` : '<span>Wybierz oczka na obu kostkach</span>'}
-    </div>
+function utilitySumHtml(multiplier) {
+  const options = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    .map((sum) => `<button type="button" class="sum-option" data-action="utility-sum" data-sum="${sum}"><strong>${sum}</strong><small>${money(multiplier * sum)}</small></button>`)
+    .join('');
+  return `<div class="sum-picker" role="group" aria-label="Suma oczek z rzutu kostkami">
+    <span class="sum-picker__label">Suma oczek z rzutu</span>
+    <div class="sum-picker__grid">${options}</div>
   </div>`;
 }
 
@@ -334,7 +305,7 @@ function renderLanding() {
         ${resume}
         <div class="hero__actions">${primaryAction}${secondaryAction}</div>
         <ul class="hero__steps">
-          <li><span>01</span><div><b>Rzuć kostkami</b><small>Wpisz wynik w telefonie. Dublet, dodatkowy rzut i więzienie liczą się same.</small></div></li>
+          <li><span>01</span><div><b>Rzuć kostkami</b><small>Przesuń pionek na planszy i zeskanuj kartę pola, na którym stanął.</small></div></li>
           <li><span>02</span><div><b>Zeskanuj kartę pola</b><small>Aplikacja sprawdza, czy posesja ma właściciela i ile wynosi czynsz.</small></div></li>
           <li><span>03</span><div><b>Przyłóż kartę gracza</b><small>Zakup lub płatność dzieje się od razu. Bez klikania „kup” i „pobierz opłatę”.</small></div></li>
         </ul>
@@ -355,7 +326,7 @@ function renderLanding() {
     <section class="landing__features" aria-label="Jak działa gra">
       <article class="feature"><div class="feature__icon">${icon('qr')}</div><h3>Skanujesz pole</h3><p>Karta pola z kodem QR mówi aplikacji, gdzie stanął pionek. Niewłaściwa karta zostanie odrzucona.</p></article>
       <article class="feature"><div class="feature__icon">${icon('card')}</div><h3>Przykładasz kartę</h3><p>Karta gracza potwierdza zakup, płaci czynsz i podatek. Bez gotówki i liczenia reszty.</p></article>
-      <article class="feature"><div class="feature__icon">${icon('spark')}</div><h3>Aplikacja prowadzi</h3><p>Kolejka, dublet, więzienie, karty, budowa i bankructwo — wszystko dzieje się samo.</p></article>
+      <article class="feature"><div class="feature__icon">${icon('spark')}</div><h3>Aplikacja prowadzi</h3><p>Kolejka, płatności, karty, budowa i bankructwo — wszystko dzieje się samo.</p></article>
     </section>
     <footer class="landing__foot">
       <span>Prototyp · gra zapisuje się tylko na tym telefonie</span>
@@ -407,7 +378,7 @@ function renderLobby() {
 
   const addLabel = full ? 'Komplet graczy' : 'Skanuj kartę gracza';
   const footerText = enough
-    ? 'Wszyscy są przy stole. Start potasuje talie i rozpocznie pierwszy rzut.'
+    ? 'Wszyscy są przy stole. Start potasuje talie i rozpocznie pierwszą turę.'
     : `Dodaj jeszcze ${MIN_PLAYERS - players.length} ${MIN_PLAYERS - players.length === 1 ? 'gracza' : 'graczy'}, aby rozpocząć grę.`;
 
   app.innerHTML = `${lobbyTopbar()}
@@ -431,7 +402,7 @@ function renderLobby() {
           <ol>
             <li><b>Zeskanuj kartę gracza.</b> Kamera odczyta QR, a aplikacja rozpozna kartę P1–P6.</li>
             <li><b>Wpisz imię.</b> Karta zostaje przypisana do gracza. Saldo startowe: ${money(START_BALANCE)}.</li>
-            <li><b>Rozpocznij grę.</b> Aplikacja potasuje talie i pokaże, kto rzuca pierwszy.</li>
+            <li><b>Rozpocznij grę.</b> Aplikacja potasuje talie i pokaże, kto ma pierwszą turę.</li>
           </ol>
         </div>
         <p class="lobby__tip">Karty graczy są w zestawie do druku — sześć kart mieści się na jednej stronie A4. Karty można zalaminować albo włożyć do koszulek.</p>
@@ -474,19 +445,14 @@ function renderPlayers() {
 function highlightFieldIndex() {
   const current = currentPlayer(state);
   switch (state.phase) {
-    case 'await_field':
-      return state.pendingLanding;
     case 'await_purchase':
       return state.pendingPurchase;
     case 'await_payment':
-      return state.pendingPayment?.fieldIndex ?? (state.pendingPayment?.reason === 'jail' ? JAIL_POSITION : current?.position ?? null);
-    case 'jail_choice':
-      return JAIL_POSITION;
-    case 'await_roll':
-    case 'await_end':
-      return current?.position ?? null;
+      return state.pendingPayment?.fieldIndex ?? current?.position ?? null;
+    case 'await_utility':
+      return state.pendingUtility?.fieldIndex ?? current?.position ?? null;
     default:
-      return null;
+      return current?.position ?? null;
   }
 }
 
@@ -515,10 +481,7 @@ function renderMiniBoard() {
     return `<div class="${classes.join(' ')}" style="${style}" title="${esc(title)}"><span class="mini-field__label">${esc(field.mini)}</span>${pawnsHtml}</div>`;
   }).join('');
 
-  const lastDice = state.lastDice;
-  const center = lastDice
-    ? `<div class="mini-roll"><div class="dice-pair">${dieHtml(lastDice.d1, 'xs')}${dieHtml(lastDice.d2, 'xs')}</div><span>Ostatni rzut: ${lastDice.sum}</span></div>`
-    : '<span class="mini-center__hint">Zeskanuj pole, na którym stoisz.</span>';
+  const center = '<span class="mini-center__hint">Rzuć kostkami i zeskanuj pole.</span>';
 
   return `<div class="mini-board" role="img" aria-label="Podgląd planszy z aktualnymi pozycjami graczy">
     ${cells}
@@ -576,7 +539,7 @@ function renderLogItems(entries) {
 // ---------------------------------------------------------------------------
 
 function standardSteps(activeIndex) {
-  return ['Rzut', 'Skan pola', 'Rozliczenie'].map((label, index) => ({
+  return ['Rzut i ruch', 'Skan pola', 'Koniec tury'].map((label, index) => ({
     label,
     state: index < activeIndex ? 'done' : index === activeIndex ? 'current' : 'todo',
   }));
@@ -598,86 +561,41 @@ function transferHtml(payer, recipient, amount) {
 
 function buildGameView() {
   const player = currentPlayer(state);
-  const dice = state.lastDice;
 
-  if (state.phase === 'await_roll') {
-    const ready = ui.dice.d1 != null && ui.dice.d2 != null;
-    const confirmButton = {
-      label: ready ? `Zatwierdź rzut: ${ui.dice.d1} + ${ui.dice.d2}` : 'Zatwierdź rzut',
-      icon: 'check',
-      action: 'roll',
-      disabled: !ready,
-    };
+  if (state.phase === 'await_move') {
     if (player.inJail) {
       return {
-        eyebrow: `Więzienie · próba ${Math.min(player.jailRolls + 1, 3)} z 3`,
-        title: 'Rzuć kostkami',
-        lead: 'Rzuć prawdziwymi kostkami i wpisz wynik. Dublet zwalnia cię od razu. Bez dubletu możesz zapłacić <b>50 zł</b> kaucji albo zostać w więzieniu.',
-        visual: dicePickerHtml(),
+        eyebrow: `Więzienie · ${player.name}`,
+        title: 'Jesteś w więzieniu',
+        lead: 'Rzuć kostkami. Dublet zwalnia od razu — przesuń pionek i zeskanuj pole, na którym stanął. Bez dubletu możesz zapłacić <b>50 zł</b> kaucji i ruszyć się po rzucie albo zostać w więzieniu do następnej tury.',
+        visual: fieldTagHtml(FIELD_BY_INDEX.get(JAIL_POSITION), 'pionek w więzieniu'),
         steps: [{ label: 'Więzienie', state: 'current' }],
-        tag: 'Kostki',
-        primary: confirmButton,
-        secondary: null,
+        tag: 'Więzienie',
+        primary: { label: 'Skanuj pole po wyjściu', icon: 'qr', action: 'scan-field' },
+        secondaries: [
+          { label: `Zapłać kaucję ${money(JAIL_FINE)}`, icon: 'card', action: 'scan-jail-bail' },
+          { label: 'Zostaję — zakończ turę', icon: 'lock', action: 'end-turn' },
+        ],
         notices: [],
+        extra: '',
         tone: '',
       };
     }
-    const extraRoll = state.pendingExtraRoll && state.doublesCount > 0;
+    const field = FIELD_BY_INDEX.get(player.position);
     return {
-      eyebrow: extraRoll ? `Dublet · ${player.name}` : `Tura gracza · ${player.name}`,
-      title: extraRoll ? 'Rzucasz ponownie' : 'Rzuć kostkami',
-      lead: extraRoll
-        ? 'Dublet daje ci dodatkowy rzut. Rzuć kostkami i wpisz wynik. Trzeci dublet z rzędu kończy się więzieniem.'
-        : 'Rzuć prawdziwymi kostkami i wpisz wynik. Potem przesuń pionek na planszy i zeskanuj kartę pola, na którym stanąłeś.',
-      visual: dicePickerHtml(),
+      eyebrow: `Tura gracza · ${player.name}`,
+      title: 'Rzuć kostkami',
+      lead: 'Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Jeśli wypadł dublet, po rozliczeniu wybierzesz dodatkowy rzut.',
+      visual: fieldTagHtml(field, 'pionek stoi tutaj'),
       steps: standardSteps(0),
       tag: 'Kostki',
-      primary: confirmButton,
-      secondary: null,
+      primary: { label: 'Skanuj kartę pola', icon: 'qr', action: 'scan-field' },
+      secondaries: [
+        { label: 'Zarządzaj posesjami', icon: 'building', action: 'open-panel' },
+        { label: 'Zakończ turę', icon: 'arrowRight', action: 'end-turn' },
+      ],
       notices: [],
-      tone: '',
-    };
-  }
-
-  if (state.phase === 'await_field') {
-    const field = FIELD_BY_INDEX.get(state.pendingLanding);
-    const ownership = state.ownership[field.index];
-    const title = `Pole: ${field.name}`;
-    let lead;
-    let sub;
-    if (field.buyable) {
-      if (!ownership) {
-        lead = `Stań na polu <b>${field.cardCode}</b> i zeskanuj jego kartę. Jeśli posesja nie ma właściciela, możesz ją kupić.`;
-        sub = `<b>${money(field.price)}</b> · do kupienia`;
-      } else if (ownership.ownerId === player.id) {
-        lead = `To twoja posesja. Zeskanuj kartę pola <b>${field.cardCode}</b>, aby potwierdzić postój.`;
-        sub = `<b>Twoja posesja</b>${ownership.mortgaged ? ' · zastawiona' : ''}`;
-      } else {
-        const owner = getPlayer(state, ownership.ownerId);
-        const ownerName = esc(owner.name);
-        if (ownership.mortgaged) {
-          lead = `Pole należy do <b>${ownerName}</b>, ale jest zastawione. Zeskanuj kartę pola <b>${field.cardCode}</b>, aby potwierdzić brak czynszu.`;
-          sub = `właściciel: <b>${ownerName}</b> · zastawione`;
-        } else {
-          const rent = calculateRent(state, field.index);
-          lead = `Pole należy do <b>${ownerName}</b>. Niech właściciel zeskanuje kartę pola <b>${field.cardCode}</b>, a potem ty przyłożysz swoją kartę.`;
-          sub = `właściciel: <b>${ownerName}</b> · czynsz ${money(rent.amount)} (${esc(rent.label)})`;
-        }
-      }
-    } else {
-      lead = `Zeskanuj kartę pola <b>${field.cardCode}</b>, aby rozliczyć postój.`;
-      sub = esc(field.desc ?? '');
-    }
-    return {
-      eyebrow: 'Ruch · skanuj pole',
-      title,
-      lead,
-      visual: `<div class="stage__visual-stack">${diceResultHtml(dice)}${fieldTagHtml(field, sub)}</div>`,
-      steps: standardSteps(1),
-      tag: `Pole ${field.cardCode}`,
-      primary: { label: `Skanuj kartę pola ${field.cardCode}`, icon: 'qr', action: 'scan-field' },
-      secondary: null,
-      notices: [],
+      extra: '',
       tone: '',
     };
   }
@@ -691,15 +609,41 @@ function buildGameView() {
       title: field.name,
       lead: canAfford
         ? `Przyłóż swoją kartę gracza (<b>${player.cardCode}</b>), aby kupić posesję za <b>${money(field.price)}</b>. Gotówka zniknie z salda, a pole od razu będzie twoje.`
-        : 'Nie masz dość gotówki, aby kupić tę posesję. Wybierz „Nie kupuję”, a tura przejdzie dalej.',
+        : 'Nie masz dość gotówki, aby kupić tę posesję. Wybierz „Nie kupuję”, a przejdziesz do końca tury.',
       visual: fieldTagHtml(field, `<b>${money(field.price)}</b> · twoje saldo: ${money(player.balance)}`),
-      steps: standardSteps(2),
+      steps: standardSteps(1),
       tag: `Pole ${field.cardCode}`,
       primary: { label: 'Przyłóż kartę gracza', icon: 'card', action: 'scan-player', disabled: !canAfford },
-      secondary: { label: 'Nie kupuję', icon: 'close', action: 'decline' },
+      secondaries: [{ label: 'Nie kupuję', icon: 'close', action: 'decline' }],
       notices: canAfford ? [] : [{ tone: 'danger', html: `Brakuje <b>${money(missing)}</b>. Nie możesz kupić tej posesji.` }],
+      extra: '',
       tone: '',
     };
+  }
+
+  if (state.phase === 'await_utility') {
+    const pending = state.pendingUtility;
+    const field = pending ? FIELD_BY_INDEX.get(pending.fieldIndex) : null;
+    const owner = pending ? getPlayer(state, pending.ownerId) : null;
+    if (field && owner) {
+      const count = FIELDS.filter(
+        (candidate) => candidate.type === 'utility' && state.ownership[candidate.index]?.ownerId === owner.id,
+      ).length;
+      const multiplier = count >= 2 ? 10 : 4;
+      return {
+        eyebrow: 'Czynsz za media',
+        title: field.name,
+        lead: `Pole należy do <b>${esc(owner.name)}</b>. Wybierz sumę oczek z rzutu kostkami. Czynsz wyniesie <b>${multiplier} × suma</b> zł. Potem przyłóż swoją kartę gracza.`,
+        visual: fieldTagHtml(field, `właściciel: <b>${esc(owner.name)}</b> · ${multiplier} × suma oczek`),
+        steps: standardSteps(1),
+        tag: `Pole ${field.cardCode}`,
+        primary: null,
+        secondaries: [],
+        notices: [],
+        extra: utilitySumHtml(multiplier),
+        tone: '',
+      };
+    }
   }
 
   if (state.phase === 'await_payment') {
@@ -726,11 +670,6 @@ function buildGameView() {
       eyebrow = `Karta · ${DECK_DEFINITIONS[payment.deck]?.name ?? 'zdarzenie'}`;
       title = `Zapłać ${money(payment.amount)}`;
       lead = `„${esc(payment.note)}” ${canPay ? 'Przyłóż kartę, aby zapłacić.' : `Brakuje ${money(shortfall)} zł.`}`;
-    } else if (payment.reason === 'jail') {
-      eyebrow = 'Więzienie';
-      title = 'Kaucja za wyjście';
-      const rollSum = state.pendingRoll?.sum ?? 0;
-      lead = `Przyłóż swoją kartę (<b>${player.cardCode}</b>), aby zapłacić <b>${money(JAIL_FINE)}</b> i przesunąć pionek o <b>${rollSum}</b> pól.${canPay ? '' : ` Brakuje ${money(shortfall)}.`}`;
     }
 
     if (!canPay) {
@@ -745,50 +684,43 @@ function buildGameView() {
       title,
       lead,
       visual: transferHtml(player, recipient, payment.amount),
-      steps: standardSteps(2),
-      tag: field ? `Pole ${field.cardCode}` : payment.reason === 'jail' ? 'Kaucja' : 'Karta',
+      steps: standardSteps(1),
+      tag: field ? `Pole ${field.cardCode}` : 'Karta',
       primary: { label: canPay ? 'Przyłóż kartę gracza' : 'Przyłóż kartę i ogłoś bankructwo', icon: 'card', action: 'scan-player' },
-      secondary: null,
+      secondaries: [],
       notices,
+      extra: '',
       tone: canPay ? '' : 'danger',
-    };
-  }
-
-  if (state.phase === 'jail_choice') {
-    const roll = state.pendingRoll ?? dice;
-    const lastChance = player.jailRolls >= 2;
-    return {
-      eyebrow: 'Więzienie · brak dubletu',
-      title: 'Zostać czy wyjść?',
-      lead: `Wynik rzutu to <b>${roll.d1} + ${roll.d2}</b>. Możesz zapłacić <b>${money(JAIL_FINE)}</b> kaucji i od razu przesunąć pionek o <b>${roll.sum}</b> pól albo zostać w więzieniu.`,
-      visual: diceResultHtml(roll, 'Brak dubletu'),
-      steps: [{ label: 'Rzut', state: 'done' }, { label: 'Więzienie', state: 'current' }],
-      tag: 'Więzienie',
-      primary: { label: `Przyłóż kartę i zapłać ${money(JAIL_FINE)}`, icon: 'card', action: 'scan-jail-exit' },
-      secondary: { label: 'Zostań w więzieniu', icon: 'lock', action: 'jail-stay' },
-      notices: [{ tone: 'info', html: lastChance ? 'To twoja ostatnia szansa na dublet. Przy kolejnym nieudanym rzucie kaucja będzie obowiązkowa.' : 'Masz jeszcze jedną próbę po tej. Przy trzecim nieudanym rzucie kaucja będzie obowiązkowa.' }],
-      tone: '',
     };
   }
 
   if (state.phase === 'await_end') {
     const field = FIELD_BY_INDEX.get(player.position);
-    const ownership = state.ownership[field.index];
-    const rent = calculateRent(state, field.index);
+    const ownership = field ? state.ownership[field.index] : null;
     const houses = ownership?.houses ?? 0;
     const building = houses === 5 ? 'hotel' : houses > 0 ? `${houses} ${houses === 1 ? 'dom' : 'domy'}` : ownership?.mortgaged ? 'zastawione' : 'bez budynków';
-    const extraRoll = state.pendingExtraRoll;
+    const ownField = field && ownership?.ownerId === player.id;
+    const secondaries = [];
+    if (!player.inJail) {
+      secondaries.push({ label: 'Dublet — rzucam jeszcze raz', icon: 'dice', action: 'extra-roll' });
+    }
+    secondaries.push({ label: 'Zarządzaj posesjami', icon: 'building', action: 'open-panel' });
     return {
-      eyebrow: 'Postój na własnym polu',
-      title: 'Twoja posesja',
-      lead: `Kończysz ruch na polu <b>${esc(field.name)}</b>. ${extraRoll ? 'Możesz jeszcze coś zbudować w panelu. Dublet pozwoli ci potem rzucić ponownie.' : 'Możesz jeszcze coś zbudować w panelu albo zakończyć turę.'}`,
-      visual: fieldTagHtml(field, `<b>${rent.amount ? `czynsz ${money(rent.amount)}` : 'brak czynszu'}</b> · ${esc(building)}`),
-      steps: standardSteps(3),
-      tag: `Pole ${field.cardCode}`,
-      primary: { label: extraRoll ? 'Zakończ i rzuć ponownie' : 'Zakończ turę', icon: extraRoll ? 'dice' : 'arrowRight', action: 'end-turn' },
-      secondary: { label: 'Zarządzaj posesjami', icon: 'building', action: 'open-panel' },
+      eyebrow: player.inJail ? 'Więzienie' : 'Koniec ruchu',
+      title: player.inJail ? 'Tura w więzieniu' : 'Postój rozliczony',
+      lead: player.inJail
+        ? 'Tura w więzieniu jest rozliczona. Zakończ turę, aby przejść do następnego gracza.'
+        : 'Możesz jeszcze coś zbudować, sprzedać albo zastawić w panelu. Jeśli wypadł dublet, wybierz dodatkowy rzut. W przeciwnym razie zakończ turę.',
+      visual: field && ownField
+        ? fieldTagHtml(field, `${houses === 5 ? '<b>hotel</b>' : houses > 0 ? `<b>${houses} ${houses === 1 ? 'dom' : 'domy'}</b>` : '<b>twoja posesja</b>'} · ${esc(building)}`)
+        : '',
+      steps: standardSteps(2),
+      tag: field ? `Pole ${field.cardCode}` : 'Koniec tury',
+      primary: { label: 'Zakończ turę', icon: 'arrowRight', action: 'end-turn' },
+      secondaries,
       notices: [],
-      tone: 'own',
+      extra: '',
+      tone: '',
     };
   }
 
@@ -800,8 +732,9 @@ function buildGameView() {
     steps: [],
     tag: '',
     primary: null,
-    secondary: null,
+    secondaries: [],
     notices: [],
+    extra: '',
     tone: '',
   };
 }
@@ -815,7 +748,7 @@ function actionButton(button, variant = 'primary') {
 function renderGame() {
   const view = buildGameView();
   const player = currentPlayer(state);
-  const phaseLabel = player.inJail && state.phase === 'await_roll' ? 'Więzienie' : PHASE_LABELS[state.phase] ?? 'Gra';
+  const phaseLabel = player.inJail && state.phase === 'await_move' ? 'Więzienie' : PHASE_LABELS[state.phase] ?? 'Gra';
   const notices = view.notices.map((notice) => `<div class="notice notice--${notice.tone}" role="${notice.tone === 'danger' ? 'alert' : 'status'}">${icon(notice.tone === 'danger' ? 'alert' : 'info')}<div>${notice.html}</div></div>`).join('');
   const logEntries = recentLogs(5);
   const logHtml = logEntries.length
@@ -837,7 +770,8 @@ function renderGame() {
             ${view.visual ? `<div class="stage__visual">${view.visual}</div>` : ''}
           </div>
           ${notices}
-          <div class="stage__actions">${actionButton(view.primary)}${actionButton(view.secondary, 'secondary')}</div>
+          ${view.extra ? `<div class="stage__extra">${view.extra}</div>` : ''}
+          <div class="stage__actions">${actionButton(view.primary)}${(view.secondaries ?? []).map((button) => actionButton(button, 'secondary')).join('')}</div>
         </section>
         ${renderPlayers()}
       </div>
@@ -1000,12 +934,12 @@ function openRules() {
         <h2 id="rules-title">Jak grać z telefonem</h2>
         <p>Telefon jest wspólnym bankiem i sędzią. Nie trzeba klikać „kup” ani „pobierz opłatę” — wystarczy skanować karty.</p>
         <div class="rules">
-          <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, wpisz oba oczka w aplikacji i przesuń pionek. Aplikacja sama rozpozna dublet. Zeskanuj kartę pola, na którym stanąłeś. Niewłaściwa karta zostanie odrzucona.</span></div></div>
+          <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Pieniądze za przejście przez Start doda sama, gdy zeskanujesz pole o niższym numerze niż poprzednie.</span></div></div>
           <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, przyłóż swoją kartę gracza. Pieniądze znikną z salda, a posesja od razu stanie się twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
           <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, niech właściciel zeskanuje kartę pola. Potem ty przyłóż swoją kartę — czynsz przejdzie do właściciela.</span></div></div>
-          <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Dublet daje dodatkowy rzut, a trzeci dublet z rzędu wysyła do więzienia. W więzieniu dublet zwalnia od razu. Bez dubletu możesz zapłacić 50 zł kaucji albo zostać.</span></div></div>
+          <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Po rozliczeniu postoju wybierz „Dublet — rzucam jeszcze raz”, jeśli kostki pokazały dublet. Trzeci dublet wyślij do więzienia przyciskiem w panelu. W więzieniu dublet zwalnia od razu, a bez dubletu możesz przyłożyć kartę gracza i zapłacić 50 zł kaucji. Potem zeskanuj pole, na którym stanął pionek.</span></div></div>
           <div class="rules__item"><span>${icon('spark')}</span><div><b>Karty, podatki, bankructwo</b><span>Pola Szansa i Kasa Społeczna losują kartę w aplikacji. Podatki i karty z opłatą wymagają przyłożenia karty gracza. Gdy brakuje gotówki, gracz bankrutuje.</span></div></div>
-          <div class="rules__item"><span>${icon('building')}</span><div><b>Panel gry</b><span>Budowa, sprzedaż i zastaw są w panelu. Możesz z nich korzystać przed rzutem lub po postoju na własnym polu. Tam też jest druk zestawu i pełna historia.</span></div></div>
+          <div class="rules__item"><span>${icon('building')}</span><div><b>Panel gry</b><span>Budowa, sprzedaż, zastaw i wykup są w panelu. Możesz z nich korzystać na początku tury i po rozliczeniu postoju. Tam też jest druk zestawu i pełna historia.</span></div></div>
         </div>
         <p class="rules__note">Prototyp nie prowadzi licytacji ani ręcznych korekt salda. Kamera działa przez HTTPS; gdy jej nie ma, wpisz kod z karty lub wybierz zdjęcie QR.</p>
         <div class="modal__actions"><button type="button" class="btn btn--primary" data-action="close-overlay">Rozumiem</button></div>
@@ -1128,7 +1062,9 @@ function manageItemHtml(field, player, canManage) {
         : '';
   const rentText = ownership.mortgaged
     ? '<b>Brak czynszu</b> · pole zastawione'
-    : `<b>Czynsz: ${money(rent.amount)}</b> · ${esc(rent.label)}`;
+    : field.type === 'utility'
+      ? `<b>Czynsz: ${esc(rent.label)}</b>`
+      : `<b>Czynsz: ${money(rent.amount)}</b> · ${esc(rent.label)}`;
   const buttons = [];
 
   if (field.type === 'property') {
@@ -1166,10 +1102,10 @@ function panelTemplate() {
   const properties = playerProperties(state, player.id).sort((a, b) => a.index - b.index);
   const manageList = properties.length
     ? `<div class="manage-list">${properties.map((field) => manageItemHtml(field, player, canManage)).join('')}</div>`
-    : `<div class="manage-empty">${icon('building')}<span>Nie masz jeszcze posesji. Kup pierwszą, skanując kartę pola po rzucie kostkami.</span></div>`;
+    : `<div class="manage-empty">${icon('building')}<span>Nie masz jeszcze posesji. Kup pierwszą, skanując kartę pola, na którym stanie pionek.</span></div>`;
   const hint = canManage
     ? 'Buduj równomiernie w całej grupie kolorów. Sprzedaż i zastaw działają od razu.'
-    : 'Teraz trwa inny krok. Posesjami zarządzisz przed rzutem lub po postoju na własnym polu.';
+    : 'Teraz trwa płatność albo decyzja. Posesjami zarządzisz na początku tury lub po rozliczeniu postoju.';
   const allPlayers = state.players.map((item) => {
     const count = playerProperties(state, item.id).length;
     const meta = `${item.cardCode} · ${count} ${pluralProperties(count)}${item.active ? '' : ' · bankrut'}`;
@@ -1199,6 +1135,7 @@ function panelTemplate() {
       <section class="panel__section">
         <h3 class="panel__section-title">Poza grą</h3>
         <div class="panel__utilities">
+          ${canManage && !player.inJail ? `<button type="button" class="btn btn--ghost" data-action="panel-jail">${icon('jail')}<span>Trzeci dublet — do więzienia</span></button>` : ''}
           <button type="button" class="btn btn--ghost" data-action="panel-print">${icon('printer')}<span>Drukuj zestaw</span></button>
           <button type="button" class="btn btn--ghost" data-action="panel-rules">${icon('info')}<span>Zasady i pomoc</span></button>
           <button type="button" class="btn btn--ghost" data-action="panel-new-game">${icon('plus')}<span>Nowa gra</span></button>
@@ -1237,6 +1174,17 @@ async function openPanel({ history = false } = {}) {
   activeOverlay = { type: 'panel' };
   renderPanel();
   overlayRoot.querySelector('.panel')?.focus({ preventScroll: true });
+}
+
+async function handlePanelJail() {
+  const result = goToJail(state);
+  if (!result.ok) {
+    showToast(result.error, 'error');
+    return;
+  }
+  await closeOverlay();
+  commitAndShowStage();
+  showToast('Gracz idzie do więzienia.');
 }
 
 async function handlePanelAction(action, index) {
@@ -1748,14 +1696,17 @@ async function startAddPlayerFlow() {
 }
 
 async function startFieldScan() {
-  if (state.status !== 'playing' || state.phase !== 'await_field') return;
-  const field = FIELD_BY_INDEX.get(state.pendingLanding);
+  if (state.status !== 'playing' || state.phase !== 'await_move') return;
+  const player = currentPlayer(state);
+  const jail = player.inJail;
   await openScanner({
     title: 'Skanuj kartę pola',
-    hint: `Szukam karty pola <b>${field.cardCode}</b> — ${esc(field.name)}. Zeskanuj kartę tego pola z planszy.`,
+    hint: jail
+      ? 'Przyłóż <b>kartę pola</b>, na którym stanął pionek po wyjściu z więzienia.'
+      : 'Przyłóż <b>kartę pola</b>, na którym stanął pionek. Kod zaczyna się od <b>F00</b> do <b>F39</b>.',
     manualLabel: 'Kod pola z karty',
     manualHint: 'np. F07',
-    manualPlaceholder: field.cardCode,
+    manualPlaceholder: 'F07',
     onCode: (raw) => {
       const { parsed, error } = readFieldCode(raw);
       if (error) return { ok: false, error };
@@ -1803,9 +1754,7 @@ async function startPlayerCardScan() {
       ? 'Zapłać czynsz'
       : payment.reason === 'tax'
         ? 'Zapłać podatek'
-        : payment.reason === 'jail'
-          ? 'Zapłać kaucję'
-          : 'Zapłać kartą';
+        : 'Zapłać kartą';
     const shortfall = Math.max(0, payment.amount - player.balance);
     let toastText = '';
     await openScanner({
@@ -1820,7 +1769,6 @@ async function startPlayerCardScan() {
         const result = scanPlayerCard(state, parsed.number);
         if (!result.ok) return { ok: false, error: result.error };
         if (result.action === 'paid') toastText = `Płatność przyjęta: ${money(payment.amount)}.`;
-        else if (result.action === 'paid-jail') toastText = 'Kaucja przyjęta. Przesuń pionek.';
         return { ok: true };
       },
       onSuccess: () => {
@@ -1831,22 +1779,23 @@ async function startPlayerCardScan() {
   }
 }
 
-async function startJailExitScan() {
-  if (state.status !== 'playing' || state.phase !== 'jail_choice') return;
+async function startJailBailScan() {
+  if (state.status !== 'playing' || state.phase !== 'await_move') return;
   const player = currentPlayer(state);
+  if (!player.inJail) return;
   let toastText = '';
   await openScanner({
     title: 'Zapłać kaucję',
-    hint: `Przyłóż kartę gracza <b>${player.cardCode}</b> (${esc(player.name)}), aby zapłacić <b>${money(JAIL_FINE)}</b> i wyjść z więzienia.`,
+    hint: `Przyłóż kartę gracza <b>${player.cardCode}</b> (${esc(player.name)}), aby zapłacić <b>${money(JAIL_FINE)}</b> kaucji i wyjść z więzienia. Potem rzuć kostkami, przesuń pionek i zeskanuj pole.`,
     manualLabel: 'Kod karty gracza',
     manualHint: 'np. P1',
     manualPlaceholder: player.cardCode,
     onCode: (raw) => {
       const { parsed, error } = readPlayerCode(raw);
       if (error) return { ok: false, error };
-      const result = scanJailExit(state, parsed.number);
+      const result = payJailBail(state, parsed.number);
       if (!result.ok) return { ok: false, error: result.error };
-      if (result.action === 'paid-jail') toastText = 'Kaucja przyjęta. Przesuń pionek.';
+      toastText = 'Kaucja przyjęta. Rzuć kostkami i przesuń pionek.';
       return { ok: true };
     },
     onSuccess: () => {
@@ -1867,7 +1816,6 @@ async function resetToLobby() {
   ui.printTab = 'board';
   ui.returnScreen = 'landing';
   ui.panelHistoryOpen = false;
-  resetDiceInput();
   replaceHash('');
   saveState();
   renderApp();
@@ -1951,44 +1899,34 @@ async function handleAction(action, target) {
       showToast(`Gra rozpoczęta. Zaczyna ${state.players[0].name}.`);
       return;
     }
-    case 'die-set': {
-      if (state.status !== 'playing' || state.phase !== 'await_roll') return;
-      const die = Number(target.dataset.die);
-      const value = Number(target.dataset.value);
-      if ((die !== 1 && die !== 2) || !Number.isInteger(value) || value < 1 || value > 6) return;
-      ui.dice[`d${die}`] = value;
-      renderApp();
-      return;
-    }
-    case 'roll': {
-      const { d1, d2 } = ui.dice;
-      if (d1 == null || d2 == null) {
-        showToast('Najpierw wybierz wynik obu kostek.', 'error');
-        return;
-      }
-      const result = rollDice(state, { d1, d2 });
-      if (!result.ok) {
-        showToast(result.error, 'error');
-        return;
-      }
-      resetDiceInput();
-      try {
-        navigator.vibrate?.(12);
-      } catch (error) {
-        // opcjonalne
-      }
-      commitAndShowStage();
-      return;
-    }
     case 'scan-field':
       await startFieldScan();
       return;
     case 'scan-player':
       await startPlayerCardScan();
       return;
-    case 'scan-jail-exit':
-      await startJailExitScan();
+    case 'scan-jail-bail':
+      await startJailBailScan();
       return;
+    case 'utility-sum': {
+      const sum = Number(target.dataset.sum);
+      const result = chooseUtilitySum(state, sum);
+      if (!result.ok) {
+        showToast(result.error, 'error');
+        return;
+      }
+      commitAndShowStage();
+      return;
+    }
+    case 'extra-roll': {
+      const result = extraRoll(state);
+      if (!result.ok) {
+        showToast(result.error, 'error');
+        return;
+      }
+      commitAndShowStage();
+      return;
+    }
     case 'decline': {
       const result = declinePurchase(state);
       if (!result.ok) showToast(result.error, 'error');
@@ -1997,12 +1935,6 @@ async function handleAction(action, target) {
     }
     case 'end-turn': {
       const result = endTurnAction(state);
-      if (!result.ok) showToast(result.error, 'error');
-      else commitAndShowStage();
-      return;
-    }
-    case 'jail-stay': {
-      const result = jailChoice(state, 'stay');
       if (!result.ok) showToast(result.error, 'error');
       else commitAndShowStage();
       return;
@@ -2018,6 +1950,9 @@ async function handleAction(action, target) {
     case 'panel-mortgage':
     case 'panel-unmortgage':
       await handlePanelAction(action, target.dataset.index);
+      return;
+    case 'panel-jail':
+      await handlePanelJail();
       return;
     case 'panel-print':
       await openPrint('board');

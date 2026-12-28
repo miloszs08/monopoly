@@ -6,17 +6,18 @@ import {
   buildHouse,
   calculateRent,
   canManageNow,
+  chooseUtilitySum,
   createLobbyState,
   currentPlayer,
   declinePurchase,
   endTurnAction,
-  jailChoice,
+  extraRoll,
+  goToJail,
   mortgageCost,
   mortgageProperty,
+  payJailBail,
   removePlayer,
-  rollDice,
   scanField,
-  scanJailExit,
   scanPlayerCard,
   sellBuilding,
   startGame,
@@ -45,7 +46,7 @@ function owner(state, fieldIndex, playerId, houses = 0, mortgaged = false) {
   state.ownership[fieldIndex] = { ownerId: playerId, houses, mortgaged };
 }
 
-function setTurn(state, playerId, phase = 'await_roll') {
+function setTurn(state, playerId, phase = 'await_move') {
   state.currentPlayerId = playerId;
   state.phase = phase;
 }
@@ -77,7 +78,7 @@ test('lobby: karta, imię i minimum dwóch graczy', () => {
   const started = startGame(state, () => 0.42);
   assert.equal(started.ok, true);
   assert.equal(state.status, 'playing');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_move');
   assert.equal(state.currentPlayerId, 'p1');
   assert.equal(state.turn, 1);
   assert.equal(state.players[0].balance, 1500);
@@ -86,23 +87,19 @@ test('lobby: karta, imię i minimum dwóch graczy', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Zakup, czynsz, dublet
+// Skan pola, zakup, czynsz
 // ---------------------------------------------------------------------------
 
-test('zakup: przejście przez Start, zła karta, zakup i automatyczne przekazanie tury', () => {
+test('zakup: skan pola po przejściu przez Start, zakup i koniec tury', () => {
   const state = started();
   state.players[0].position = 38;
 
-  const rolled = rollDice(state, { d1: 1, d2: 2 });
-  assert.equal(rolled.ok, true);
+  const scan = scanField(state, 1);
+  assert.equal(scan.action, 'purchase-pending');
   assert.equal(state.players[0].position, 1);
   assert.equal(state.players[0].balance, 1700, 'przejście przez Start daje 200 zł');
-  assert.equal(state.phase, 'await_field');
-  assert.equal(state.pendingLanding, 1);
-
-  assertError(scanField(state, 2), /Zeskanuj kartę pola, na którym stoisz/);
-  assert.equal(scanField(state, 1).action, 'purchase-pending');
   assert.equal(state.phase, 'await_purchase');
+  assert.equal(state.pendingPurchase, 1);
 
   assertError(scanPlayerCard(state, 2), /Zakup potwierdza Anna/);
   assert.equal(state.phase, 'await_purchase', 'błędna karta nie zmienia stanu');
@@ -111,35 +108,43 @@ test('zakup: przejście przez Start, zła karta, zakup i automatyczne przekazani
   assert.equal(bought.ok, true);
   assert.equal(state.ownership[1].ownerId, 'p1');
   assert.equal(state.players[0].balance, 1640);
+  assert.equal(state.currentPlayerId, 'p1');
+  assert.equal(state.phase, 'await_end', 'po zakupie gracz wybiera dublet albo koniec tury');
+
+  assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p2');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_move');
   assert.equal(state.turn, 2);
 });
 
-test('zakup: brak środków i rezygnacja', () => {
+test('zakup: brak środków, rezygnacja i dublet', () => {
   const state = started();
   state.players[0].position = 37;
-  rollDice(state, { d1: 1, d2: 1 }); // dublet, pole 39 (Kraków, 400 zł)
-  assert.equal(state.pendingLanding, 39);
-  scanField(state, 39);
+  scanField(state, 39); // Kraków, 400 zł
+  assert.equal(state.phase, 'await_purchase');
   state.players[0].balance = 100;
 
   assertError(scanPlayerCard(state, 1), /Brakuje 300 zł/);
   assert.equal(state.ownership[39], undefined);
 
   assert.equal(declinePurchase(state).ok, true);
-  assert.equal(state.currentPlayerId, 'p1', 'po dubletcie gracz rzuca ponownie');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_end');
+
+  const again = extraRoll(state);
+  assert.equal(again.ok, true);
+  assert.equal(state.currentPlayerId, 'p1', 'po dubletcie gracz rusza się ponownie');
+  assert.equal(state.phase, 'await_move');
+  assert.equal(state.turn, 1);
+
+  assertError(extraRoll(state), /po rozliczeniu/);
 });
 
-test('czynsz: właściciel skanuje pole, płatnik przykłada swoją kartę', () => {
+test('czynsz: skan pola, karta płatnika i koniec tury', () => {
   const state = started();
   owner(state, 1, 'p1');
   setTurn(state, 'p2');
   state.players[1].position = 38;
 
-  rollDice(state, { d1: 1, d2: 2 });
-  assert.equal(state.phase, 'await_field');
   const due = scanField(state, 1);
   assert.equal(due.ok, true);
   assert.equal(due.action, 'rent-due');
@@ -147,13 +152,19 @@ test('czynsz: właściciel skanuje pole, płatnik przykłada swoją kartę', () 
   assert.equal(state.pendingPayment.amount, 2);
   assert.equal(state.pendingPayment.toPlayerId, 'p1');
 
+  assertError(scanField(state, 3), /Teraz nie skanujesz pola/);
+
   assertError(scanPlayerCard(state, 1), /Tę płatność wnosi Piotr/);
   assert.equal(scanPlayerCard(state, 2).ok, true);
 
   assert.equal(state.players[1].balance, 1698);
   assert.equal(state.players[0].balance, 1502);
+  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
+
+  assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p1');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_move');
 });
 
 test('czynsz: podwojenie za całą grupę, dworce i media', () => {
@@ -174,146 +185,146 @@ test('czynsz: podwojenie za całą grupę, dworce i media', () => {
 
   owner(state, 12, 'p1');
   assert.equal(calculateRent(state, 12, 9).amount, 36);
-  owner(state, 28, 'p1');
-  assert.equal(calculateRent(state, 12, 9).amount, 90);
+  assert.equal(calculateRent(state, 12).label, '4 × suma oczek');
 
   state.players[0].balance = 5000;
   assert.equal(buildHouse(state, 1).ok, true);
   assert.equal(calculateRent(state, 1).amount, 10, 'czynsz z jednym domem');
 });
 
-test('dublet daje ponowny rzut, a zwykły rzut kończy turę', () => {
+test('media: gracz wybiera sumę oczek, a potem płaci kartą', () => {
+  const state = started();
+  owner(state, 12, 'p1');
+  owner(state, 28, 'p1');
+  setTurn(state, 'p2');
+
+  const due = scanField(state, 12);
+  assert.equal(due.action, 'utility-due');
+  assert.equal(state.phase, 'await_utility');
+
+  assertError(chooseUtilitySum(state, 13), /od 2 do 12/);
+  assertError(chooseUtilitySum(state, 1), /od 2 do 12/);
+
+  const chosen = chooseUtilitySum(state, 9);
+  assert.equal(chosen.ok, true);
+  assert.equal(state.phase, 'await_payment');
+  assert.equal(state.pendingPayment.amount, 90, 'dwa media = 10 × 9 oczek');
+  assert.equal(state.pendingPayment.toPlayerId, 'p1');
+
+  assert.equal(scanPlayerCard(state, 2).ok, true);
+  assert.equal(state.players[1].balance, 1410);
+  assert.equal(state.players[0].balance, 1590);
+  assert.equal(state.phase, 'await_end');
+});
+
+test('dublet daje dodatkowy ruch tego samego gracza', () => {
   const state = started();
   state.players[0].position = 5;
 
-  rollDice(state, { d1: 2, d2: 2 });
-  assert.equal(state.pendingLanding, 9);
-  scanField(state, 9);
+  assert.equal(scanField(state, 9).ok, true);
   assert.equal(scanPlayerCard(state, 1).ok, true);
-  assert.equal(state.currentPlayerId, 'p1');
-  assert.equal(state.phase, 'await_roll');
-  assert.equal(state.turn, 1);
-  assert.equal(state.doublesCount, 1);
+  assert.equal(state.phase, 'await_end');
 
-  rollDice(state, { d1: 1, d2: 2 });
-  assert.equal(state.pendingLanding, 12);
-  scanField(state, 12);
+  assert.equal(extraRoll(state).ok, true);
+  assert.equal(state.currentPlayerId, 'p1');
+  assert.equal(state.phase, 'await_move');
+  assert.equal(state.turn, 1);
+
+  assert.equal(scanField(state, 12).ok, true);
   assert.equal(declinePurchase(state).ok, true);
+  assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p2');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_move');
   assert.equal(state.turn, 2);
 });
 
-test('trzeci dublet z rzędu kończy turę w więzieniu', () => {
+test('trzeci dublet z rzędu wysyła gracza do więzienia i kończy turę', () => {
   const state = started();
-  state.decks.chance = ['ch03']; // karta: zapłać 100 zł
-  state.deckIndexes.chance = 0;
+  state.players[0].position = 5;
 
-  rollDice(state, { d1: 1, d2: 1 }); // Start -> Szansa (2)
-  scanField(state, 2);
-  assert.equal(state.phase, 'await_payment');
-  assert.equal(scanPlayerCard(state, 1).ok, true);
-  assert.equal(state.phase, 'await_roll');
-  assert.equal(state.doublesCount, 1);
-
-  rollDice(state, { d1: 1, d2: 1 }); // Szansa (2) -> Podatek (4)
-  scanField(state, 4);
-  assert.equal(state.phase, 'await_payment');
-  assert.equal(scanPlayerCard(state, 1).ok, true);
-  assert.equal(state.phase, 'await_roll');
-  assert.equal(state.doublesCount, 2);
-
-  const third = rollDice(state, { d1: 1, d2: 1 });
-  assert.equal(third.action, 'triple-double-jail');
+  const result = goToJail(state);
+  assert.equal(result.ok, true);
   assert.equal(state.players[0].inJail, true);
   assert.equal(state.players[0].position, 10);
   assert.equal(state.currentPlayerId, 'p2');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_move');
+
+  setTurn(state, 'p1');
+  assertError(goToJail(state), /już jest w więzieniu/);
+});
+
+test('koniec tury bez skanowania i zarządzanie tylko na początku i końcu tury', () => {
+  const state = started();
+  assert.equal(canManageNow(state), true);
+  assert.equal(endTurnAction(state).ok, true);
+  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.turn, 2);
+
+  setTurn(state, 'p1', 'await_payment');
+  assert.equal(canManageNow(state), false);
+  assertError(endTurnAction(state), /Najpierw rozlicz/);
+  assertError(scanField(state, 1), /Teraz nie skanujesz/);
 });
 
 // ---------------------------------------------------------------------------
 // Więzienie
 // ---------------------------------------------------------------------------
 
-test('więzienie: dublet zwalnia i przenosi od razu', () => {
+test('więzienie: wyjście dubletem = skan pola, na którym stanął pionek', () => {
   const state = started();
   const player = state.players[0];
   player.position = 10;
   player.inJail = true;
 
-  const result = rollDice(state, { d1: 2, d2: 2 });
-  assert.equal(result.action, 'jail-exit-move');
+  assertError(scanField(state, 10), /Jesteś w więzieniu/);
+  assert.equal(player.inJail, true);
+
+  const result = scanField(state, 14);
+  assert.equal(result.action, 'purchase-pending');
   assert.equal(player.inJail, false);
   assert.equal(player.position, 14);
-  assert.equal(state.phase, 'await_field');
   assert.equal(state.currentPlayerId, 'p1');
+  assert.equal(state.phase, 'await_purchase');
 });
 
-test('więzienie: brak dubletu daje wybór, a kaucja przenosi o wynik rzutu', () => {
+test('więzienie: kaucję płaci się kartą gracza, pionek stoi dalej', () => {
   const state = started();
   const player = state.players[0];
   player.position = 10;
   player.inJail = true;
 
-  assert.equal(rollDice(state, { d1: 3, d2: 4 }).action, 'jail-choice');
-  assert.equal(state.phase, 'jail_choice');
-  assert.equal(player.jailRolls, 1);
+  assertError(payJailBail(state, 2), /Kaucję płaci Anna/);
+  assert.equal(player.inJail, true, 'błędna karta nie zmienia stanu');
 
-  assert.equal(jailChoice(state, 'pay').ok, true);
-  assert.equal(state.phase, 'await_payment');
-  assert.equal(state.pendingPayment.amount, 50);
-  assertError(scanPlayerCard(state, 2), /Tę płatność wnosi Anna/);
-  assert.equal(scanPlayerCard(state, 1).ok, true);
-
-  assert.equal(player.balance, 1450);
-  assert.equal(player.inJail, false);
-  assert.equal(player.position, 17);
-  assert.equal(state.phase, 'await_field');
-  assert.equal(state.pendingLanding, 17);
-  assert.equal(state.currentPlayerId, 'p1');
-});
-
-test('więzienie: jedna karta gracza wystarcza do zapłaty kaucji po nieudanym rzucie', () => {
-  const state = started();
-  const player = state.players[0];
-  player.position = 10;
-  player.inJail = true;
-
-  rollDice(state, { d1: 2, d2: 5 });
-  assert.equal(state.phase, 'jail_choice');
-  assertError(scanJailExit(state, 2), /Kaucję płaci Anna/);
-  assert.equal(state.phase, 'jail_choice', 'błędna karta nie uruchamia płatności');
-
-  const result = scanJailExit(state, 1);
+  const result = payJailBail(state, 1);
   assert.equal(result.ok, true);
   assert.equal(player.balance, 1450);
   assert.equal(player.inJail, false);
+  assert.equal(player.position, 10);
+  assert.equal(state.phase, 'await_move');
+  assert.equal(state.currentPlayerId, 'p1');
+
+  assertError(payJailBail(state, 1), /nie jest w więzieniu/);
+
+  const moved = scanField(state, 17);
+  assert.equal(moved.action, 'card-receive');
   assert.equal(player.position, 17);
-  assert.equal(state.phase, 'await_field');
 });
 
-test('więzienie: zostanie kończy turę, trzecia próba wymusza kaucję', () => {
+test('więzienie: brak środków na kaucję, zostanie kończy turę', () => {
   const state = started();
   const player = state.players[0];
   player.position = 10;
   player.inJail = true;
+  player.balance = 20;
 
-  rollDice(state, { d1: 2, d2: 3 });
-  assert.equal(jailChoice(state, 'stay').ok, true);
+  assertError(payJailBail(state, 1), /Brakuje 30 zł/);
+  assert.equal(player.inJail, true);
+
+  assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p2');
   assert.equal(player.inJail, true);
   assert.equal(player.position, 10);
-
-  setTurn(state, 'p1');
-  player.jailRolls = 2;
-  const third = rollDice(state, { d1: 1, d2: 2 });
-  assert.equal(third.action, 'jail-fine-due');
-  assert.equal(state.phase, 'await_payment');
-  assert.equal(state.pendingPayment.amount, 50);
-  assert.equal(scanPlayerCard(state, 1).ok, true);
-  assert.equal(player.position, 13);
-  assert.equal(player.balance, 1450);
-  assert.equal(player.inJail, false);
 });
 
 // ---------------------------------------------------------------------------
@@ -321,54 +332,51 @@ test('więzienie: zostanie kończy turę, trzecia próba wymusza kaucję', () =>
 // ---------------------------------------------------------------------------
 
 test('Szansa: karta z premią, karta z opłatą, Start i więzienie', () => {
-  // Premia + dublet => ten sam gracz rzuca ponownie.
+  // Premia: postój rozliczony, gracz sam wybiera koniec tury albo dublet.
   let state = started();
   state.players[0].position = 5;
   state.decks.chance = ['ch05'];
   state.deckIndexes.chance = 0;
-  rollDice(state, { d1: 1, d2: 1 });
   const premium = scanField(state, 7);
   assert.equal(premium.action, 'card-receive');
   assert.equal(state.players[0].balance, 1650);
   assert.equal(state.currentPlayerId, 'p1');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_end');
 
   // Karta "Przejdź na Start" zabiera na pole 0 i daje 200 zł.
   state = started();
   state.players[0].position = 2;
   state.decks.chance = ['ch01'];
   state.deckIndexes.chance = 0;
-  rollDice(state, { d1: 2, d2: 3 });
   const start = scanField(state, 7);
   assert.equal(start.action, 'card-start');
   assert.equal(state.players[0].position, 0);
   assert.equal(state.players[0].balance, 1700);
-  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
 
   // Karta z opłatą czeka na kartę gracza.
   state = started();
   state.players[0].position = 2;
   state.decks.chance = ['ch03'];
   state.deckIndexes.chance = 0;
-  rollDice(state, { d1: 2, d2: 3 });
   scanField(state, 7);
   assert.equal(state.phase, 'await_payment');
   assert.equal(state.pendingPayment.reason, 'card');
   assert.equal(state.pendingPayment.amount, 100);
   assert.equal(scanPlayerCard(state, 1).ok, true);
   assert.equal(state.players[0].balance, 1400);
-  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
 
   // Karta "Idź do więzienia".
   state = started();
   state.players[0].position = 2;
   state.decks.chance = ['ch04'];
   state.deckIndexes.chance = 0;
-  rollDice(state, { d1: 2, d2: 3 });
   scanField(state, 7);
   assert.equal(state.players[0].inJail, true);
   assert.equal(state.players[0].position, 10);
-  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
+  assertError(extraRoll(state), /W więzieniu/);
 });
 
 test('Kasa Społeczna i podatek dochodowy', () => {
@@ -377,42 +385,42 @@ test('Kasa Społeczna i podatek dochodowy', () => {
   state.decks.community = ['sp01'];
   state.deckIndexes.community = 0;
 
-  rollDice(state, { d1: 1, d2: 2 }); // 14 -> 17 (Kasa Społeczna)
   const card = scanField(state, 17);
   assert.equal(card.action, 'card-receive');
   assert.equal(state.players[0].balance, 1600);
-  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
 
-  setTurn(state, 'p2');
+  assert.equal(endTurnAction(state).ok, true);
+  assert.equal(state.currentPlayerId, 'p2');
   state.players[1].position = 0;
-  rollDice(state, { d1: 2, d2: 2 }); // 0 -> 4 (podatek)
   const tax = scanField(state, 4);
   assert.equal(tax.action, 'tax-due');
   assert.equal(state.pendingPayment.amount, 200);
   assert.equal(scanPlayerCard(state, 2).ok, true);
   assert.equal(state.players[1].balance, 1300);
-  assert.equal(state.currentPlayerId, 'p2', 'dublet pozwala rzucić ponownie');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_end');
 });
 
 test('pole "Idź do więzienia" i własna posesja', () => {
   let state = started();
   state.players[0].position = 27;
-  rollDice(state, { d1: 1, d2: 2 }); // 27 -> 30
   const field = FIELDS[30];
   assert.equal(field.type, 'gotojail');
   assert.equal(scanField(state, 30).action, 'go-to-jail');
   assert.equal(state.players[0].inJail, true);
   assert.equal(state.players[0].position, 10);
+  assert.equal(state.phase, 'await_end');
+  assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p2');
 
   state = started();
   owner(state, 23, 'p1');
   state.players[0].position = 20;
-  rollDice(state, { d1: 1, d2: 2 }); // 20 -> 23
   const own = scanField(state, 23);
   assert.equal(own.action, 'own-field');
   assert.equal(state.phase, 'await_end');
+  assert.equal(state.players[0].balance, 1500, 'postój na własnym polu nie daje premii za Start');
   assertError(buildHouse(state, 23), /Kup wszystkie pola/);
   assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p2');
@@ -428,8 +436,7 @@ test('bankructwo: podatek przy dwóch graczach kończy grę', () => {
   state.players[0].balance = 50;
   state.players[0].position = 0;
 
-  rollDice(state, { d1: 2, d2: 2 }); // dublet, 0 -> 4 (podatek 200)
-  scanField(state, 4);
+  scanField(state, 4); // podatek 200
   const result = scanPlayerCard(state, 1);
   assert.equal(result.action, 'bankrupt');
 
@@ -447,9 +454,8 @@ test('bankructwo: czynsz oddaje resztę i posesje właścicielowi, tura przechod
   owner(state, 3, 'p1');
   state.players[0].position = 38;
 
-  rollDice(state, { d1: 1, d2: 2 }); // 38 -> 1, przejście przez Start
+  const due = scanField(state, 1); // 38 -> 1, przejście przez Start
   state.players[0].balance = 10;
-  const due = scanField(state, 1);
   assert.equal(due.action, 'rent-due');
   assert.equal(state.pendingPayment.amount, 250);
 
@@ -462,7 +468,7 @@ test('bankructwo: czynsz oddaje resztę i posesje właścicielowi, tura przechod
   assert.equal(state.ownership[1].ownerId, 'p2');
   assert.equal(state.status, 'playing');
   assert.equal(state.currentPlayerId, 'p2');
-  assert.equal(state.phase, 'await_roll');
+  assert.equal(state.phase, 'await_move');
 });
 
 // ---------------------------------------------------------------------------
@@ -541,10 +547,14 @@ test('zarządzanie tylko w swojej turze i tylko swoimi polami', () => {
 
   setTurn(state, 'p1', 'await_payment');
   assert.equal(canManageNow(state), false);
-  assertError(mortgageProperty(state, 1), /przed rzutem/);
+  assertError(mortgageProperty(state, 1), /na początku tury/);
   owner(state, 5, 'p1');
-  setTurn(state, 'p1', 'await_roll');
+  setTurn(state, 'p1', 'await_move');
   assert.equal(mortgageProperty(state, 5).ok, true, 'dworzec można zastawić bez budynków');
+
+  setTurn(state, 'p1', 'await_end');
+  assert.equal(canManageNow(state), true);
+  assert.equal(unmortgageProperty(state, 5).ok, true);
 });
 
 // ---------------------------------------------------------------------------
