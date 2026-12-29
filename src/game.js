@@ -14,7 +14,7 @@ import {
   MAX_PLAYERS,
   PLAYER_CARDS,
   formatMoney,
-} from './data.js';
+} from './data.js?v=20261229a';
 
 const MANAGED_PHASES = ['await_move', 'await_end'];
 

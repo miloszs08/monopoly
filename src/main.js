@@ -14,7 +14,7 @@ import {
   JAIL_POSITION,
   DECK_DEFINITIONS,
   formatMoney,
-} from './data.js';
+} from './data.js?v=20261229a';
 import {
   activePlayers,
   addPlayer,
@@ -41,11 +41,11 @@ import {
   sellBuilding,
   startGame,
   unmortgageProperty,
-} from './game.js';
-import { parseCode } from './codes.js';
-import { playerQrSvg } from './qr.js';
-import { icon, fieldIcon } from './icons.js';
-import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js';
+} from './game.js?v=20261229a';
+import { parseCode } from './codes.js?v=20261229a';
+import { playerQrSvg } from './qr.js?v=20261229a';
+import { icon, fieldIcon } from './icons.js?v=20261229a';
+import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js?v=20261229a';
 
 const app = document.getElementById('app');
 const overlayRoot = document.getElementById('overlay-root');
