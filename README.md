@@ -115,8 +115,8 @@ W aplikacji wybierz „Drukuj zestaw” (ekran startowy lub panel gry). Są trzy
 Każdy zestaw ma trzy wersje do wyboru w widoku druku:
 
 - **Pełna** — kolory i ilustracje (jak dotąd).
-- **Monochromatyczna** — białe tła, czarne akcenty, ilustracje w odcieniach szarości. Do druku na czarno-białej drukarce.
-- **Okrojona** — bez ilustracji, ikon i teł, większy tekst i mocne kontury. Do taniego druku, zużywa najmniej tuszu.
+- **Monochromatyczna** — białe tła, czarne akcenty, ilustracje w odcieniach szarości. Do druku na czarno-białej drukarce. Grupy pól mają numer (1–10) i własny czarno-biały wzorek na pasku pola i na górze karty.
+- **Okrojona** — bez ilustracji, ikon i teł, większy tekst i mocne kontury. Do taniego druku, zużywa najmniej tuszu. Grupy pól mają numer (1–10) i cienki pasek w kolorze grupy.
 
 W oknie drukowania włącz tło i grafiki oraz wyłącz nagłówki i stopki. Przycisk „Drukuj / PDF” otwiera systemowe okno druku. Na komputerze można też zapisać PDF.
 

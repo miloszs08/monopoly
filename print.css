@@ -345,6 +345,8 @@
 }
 
 .bcell__group {
+  display: inline-flex;
+  align-items: center;
   font-family: 'DM Mono', monospace;
   font-size: 4.8pt;
   font-weight: 600;
@@ -352,6 +354,27 @@
   text-transform: uppercase;
   line-height: 1;
   color: #2f3f38;
+}
+
+/* Numer grupy: wspólny znacznik na planszy i kartach pól (mono i okrojona). */
+.gmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5mm;
+  height: 2.5mm;
+  padding: 0 0.45mm;
+  margin-right: 0.8mm;
+  box-sizing: border-box;
+  border: 0.3mm solid currentColor;
+  border-radius: 0.6mm;
+  font-family: 'DM Mono', monospace;
+  font-size: 5.2pt;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  flex: 0 0 auto;
 }
 
 .bcell__art {
@@ -1089,6 +1112,77 @@
   color: #222222;
 }
 
+/* Monochromatyczna: każda grupa pól ma inny czarno-biały wzorek.
+   Wzorek jest na pasku pola na planszy i na górnym pasku nagłówka karty. */
+.print-doc--mono .fcard[data-group] .fcard__head {
+  position: relative;
+  padding-top: 4mm;
+}
+
+.print-doc--mono .fcard[data-group] .fcard__head::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1.9mm;
+  background-color: #ffffff;
+  border-bottom: 0.3mm solid #111111;
+}
+
+.print-doc--mono .bcell[data-group="brown"] .bcell__strip,
+.print-doc--mono .fcard[data-group="brown"] .fcard__head::before {
+  background: #111111;
+}
+
+.print-doc--mono .bcell[data-group="lightblue"] .bcell__strip,
+.print-doc--mono .fcard[data-group="lightblue"] .fcard__head::before {
+  background: repeating-linear-gradient(45deg, #111111 0 0.6mm, #ffffff 0.6mm 1.2mm);
+}
+
+.print-doc--mono .bcell[data-group="pink"] .bcell__strip,
+.print-doc--mono .fcard[data-group="pink"] .fcard__head::before {
+  background: radial-gradient(#111111 0.4mm, #ffffff 0.45mm) 0 0 / 1.6mm 1.6mm;
+}
+
+.print-doc--mono .bcell[data-group="orange"] .bcell__strip,
+.print-doc--mono .fcard[data-group="orange"] .fcard__head::before {
+  background: repeating-linear-gradient(0deg, #111111 0 0.8mm, #ffffff 0.8mm 1.6mm);
+}
+
+.print-doc--mono .bcell[data-group="red"] .bcell__strip,
+.print-doc--mono .fcard[data-group="red"] .fcard__head::before {
+  background: repeating-linear-gradient(90deg, #111111 0 0.8mm, #ffffff 0.8mm 1.6mm);
+}
+
+.print-doc--mono .bcell[data-group="yellow"] .bcell__strip,
+.print-doc--mono .fcard[data-group="yellow"] .fcard__head::before {
+  background: repeating-linear-gradient(135deg, #111111 0 0.6mm, #ffffff 0.6mm 1.2mm);
+}
+
+.print-doc--mono .bcell[data-group="green"] .bcell__strip,
+.print-doc--mono .fcard[data-group="green"] .fcard__head::before {
+  background: repeating-conic-gradient(#111111 0 25%, #ffffff 0 50%) 0 0 / 1.6mm 1.6mm;
+}
+
+.print-doc--mono .bcell[data-group="darkblue"] .bcell__strip,
+.print-doc--mono .fcard[data-group="darkblue"] .fcard__head::before {
+  background: repeating-linear-gradient(45deg, #111111 0 1.1mm, #ffffff 1.1mm 2.2mm);
+}
+
+.print-doc--mono .bcell[data-group="rail"] .bcell__strip,
+.print-doc--mono .fcard[data-group="rail"] .fcard__head::before {
+  background:
+    repeating-linear-gradient(45deg, #111111 0 0.35mm, transparent 0.35mm 1.5mm),
+    repeating-linear-gradient(-45deg, #111111 0 0.35mm, transparent 0.35mm 1.5mm),
+    #ffffff;
+}
+
+.print-doc--mono .bcell[data-group="utility"] .bcell__strip,
+.print-doc--mono .fcard[data-group="utility"] .fcard__head::before {
+  background: #9a9a9a;
+}
+
 .print-doc--mono .center-art {
   background: #ffffff !important;
   color: #111111 !important;
@@ -1149,6 +1243,11 @@
 .print-doc--light .bcell__strip {
   background: #ffffff;
   border-bottom: 0.5mm solid #111111;
+}
+
+/* Okrojona: zamiast pełnego koloru tylko cienki pasek w kolorze grupy. */
+.print-doc--light .bcell[data-group] .bcell__strip {
+  background: linear-gradient(to bottom, var(--gc) 0 1.4mm, #ffffff 1.4mm);
 }
 
 .print-doc--light .bcell__body {
@@ -1224,6 +1323,11 @@
   background: #ffffff;
   color: #111111;
   border-bottom: 0.6mm solid #111111;
+}
+
+.print-doc--light .fcard[data-group] .fcard__head {
+  border-top: 1.8mm solid var(--gc);
+  padding-top: 1.2mm;
 }
 
 .print-doc--light .fcard__kicker {

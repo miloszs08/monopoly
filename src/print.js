@@ -30,18 +30,36 @@ export const PRINT_VARIANTS = [
     id: 'mono',
     label: 'Monochromatyczna',
     meta: 'Czerń i szarość',
-    note: 'Wersja monochromatyczna: bez kolorów, ilustracje w odcieniach szarości.',
+    note: 'Wersja monochromatyczna: bez kolorów, ilustracje w odcieniach szarości. Grupy pól mają numer i własny wzorek.',
   },
   {
     id: 'light',
     label: 'Okrojona',
     meta: 'Bez ilustracji, mniej tuszu',
-    note: 'Wersja okrojona: bez ilustracji, ikon i teł, większy tekst do taniego druku.',
+    note: 'Wersja okrojona: bez ilustracji, ikon i teł, większy tekst do taniego druku. Grupy pól mają numer i cienki pasek koloru.',
   },
 ];
 
 function normalizeVariant(variant) {
   return PRINT_VARIANTS.some((item) => item.id === variant) ? variant : 'full';
+}
+
+// Numery grup (kolejność jak w GROUPS) — wspólne dla planszy i kart pól.
+const GROUP_MARKS = {
+  brown: 1,
+  lightblue: 2,
+  pink: 3,
+  orange: 4,
+  red: 5,
+  yellow: 6,
+  green: 7,
+  darkblue: 8,
+  rail: 9,
+  utility: 10,
+};
+
+function groupMark(field) {
+  return field.buyable ? GROUP_MARKS[field.group] ?? '' : '';
 }
 
 const BOARD_CELL_W = 47;
@@ -139,12 +157,12 @@ function boardCellHtml(field, leftMm, topMm, variant) {
   else if (layout.side === 'left') orientation = 'bcell--portrait bcell--rot90';
   else if (layout.side === 'right') orientation = 'bcell--portrait bcell--rotm90';
 
-  return `<div class="bcell bcell--${field.type} ${orientation}" style="left:${leftMm}mm;top:${topMm}mm;--fc:${field.color};--ftint:${field.tint};--ft:${field.groupText};">
+  return `<div class="bcell bcell--${field.type} ${orientation}"${field.buyable ? ` data-group="${field.group}"` : ''} style="left:${leftMm}mm;top:${topMm}mm;--fc:${field.color};--ftint:${field.tint};--ft:${field.groupText};--gc:${field.color};">
     <div class="bcell__inner">
       <div class="bcell__strip"></div>
       <div class="bcell__body">
         <div class="bcell__name">${isLight || field.type === 'property' ? '' : `<span class="bcell__ic">${fieldIcon(field)}</span>`}${esc(field.name)}</div>
-        ${variant !== 'full' && field.buyable ? `<div class="bcell__group">${esc(field.groupName)}</div>` : ''}
+        ${variant !== 'full' && field.buyable ? `<div class="bcell__group"><span class="gmark">${groupMark(field)}</span>${esc(field.groupName)}</div>` : ''}
         ${isLight ? '' : `<div class="bcell__art">${boardArt(field)}</div>`}
         <div class="bcell__foot"><span>${boardCellFoot(field)}</span></div>
       </div>
@@ -294,11 +312,12 @@ function fieldCardBody(field, variant) {
 function fieldCardHtml(field, variant) {
   const head = fieldCardHead(field);
   const tint = field.buyable ? field.tint : '#F1EBDD';
+  const mark = variant !== 'full' ? groupMark(field) : '';
   return `<div class="fcard-cut">
-    <div class="fcard fcard--${field.type}" style="--fc:${head.color};--ft:${head.text};--ftint:${tint};">
+    <div class="fcard fcard--${field.type}"${field.buyable ? ` data-group="${field.group}"` : ''} style="--fc:${head.color};--ft:${head.text};--ftint:${tint};--gc:${head.color};">
       <div class="fcard__inner">
         <div class="fcard__head">
-          <div class="fcard__kicker">${esc(head.kicker)}</div>
+          <div class="fcard__kicker">${mark ? `<span class="gmark">${mark}</span>` : ''}${esc(head.kicker)}</div>
           <div class="fcard__name">${esc(field.name)}</div>
         </div>
         <div class="fcard__body">${fieldCardBody(field, variant)}</div>
