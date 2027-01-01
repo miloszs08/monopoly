@@ -96,6 +96,7 @@
   --mint: #cfe5d8;
   --teal: #168a7a;
   --red: #b43a2b;
+  --target: #b8f000;
 
   --shadow-sm: 0 4px 12px rgba(23, 53, 46, 0.07);
   --shadow: 0 18px 40px -20px rgba(23, 53, 46, 0.35), 0 2px 6px rgba(23, 53, 46, 0.06);
@@ -2045,10 +2046,10 @@ button.brand {
 
 .mini-field.is-target {
   z-index: 3;
-  background: #fff5e4;
+  background: #f4ffd2;
   box-shadow:
-    0 0 0 2px var(--coral),
-    0 0 0 4px rgba(240, 84, 58, 0.24);
+    0 0 0 2px var(--ink),
+    0 0 0 5px var(--target);
   animation: targetPulse 1.6s ease-in-out infinite;
 }
 
@@ -2056,13 +2057,13 @@ button.brand {
   0%,
   100% {
     box-shadow:
-      0 0 0 2px var(--coral),
-      0 0 0 4px rgba(240, 84, 58, 0.2);
+      0 0 0 2px var(--ink),
+      0 0 0 4px var(--target);
   }
   50% {
     box-shadow:
-      0 0 0 2px var(--coral),
-      0 0 0 6px rgba(240, 84, 58, 0.34);
+      0 0 0 2px var(--ink),
+      0 0 0 7px var(--target);
   }
 }
 
@@ -2089,6 +2090,15 @@ button.brand {
   margin-left: 0;
 }
 
+.mini-pawn.is-current {
+  z-index: 2;
+  width: 8px;
+  height: 8px;
+  box-shadow:
+    0 0 0 1.5px #fffdf7,
+    0 0 0 3px var(--ink);
+}
+
 .mini-pawns__more {
   margin-left: 2px;
   padding: 0 2px;
@@ -2099,6 +2109,120 @@ button.brand {
   font-weight: 500;
   line-height: 1.3;
   color: var(--ink);
+}
+
+/* --- Podgląd posiadanych kart -------------------------------------------- */
+
+.hand-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hand-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-3);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.hand-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.hand-card:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.hand-card__strip {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 30px;
+  border-radius: 3px;
+  background: var(--fc, var(--ink));
+}
+
+.hand-card__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.hand-card__meta {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hand-card__name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hand-card__badge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--mint);
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hand-card__badge--gold {
+  background: #f6e2a4;
+}
+
+.hand-card__badge--warn {
+  background: #f4d9d5;
+  color: var(--red);
+}
+
+.hand-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.hand-empty .icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
 }
 
 .mini-center {
@@ -2850,7 +2974,95 @@ button.brand {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 11px;
+}
+
+.scanner__inner.is-wide {
+  width: min(100%, 880px);
+}
+
+.scanner__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.scanner__layout.has-side {
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 18px;
+  align-items: start;
+}
+
+.scanner__col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.scanner__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.scanner__side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(246, 240, 226, 0.55);
+}
+
+.scanner__side-head--gap {
+  margin-top: 12px;
+}
+
+.scanner__board {
+  width: 100%;
+  max-width: 290px;
+  margin: 0 auto;
+  padding: 5px;
+  border: 1px solid rgba(246, 240, 226, 0.14);
+  border-radius: 18px;
+  background: rgba(7, 20, 17, 0.55);
+}
+
+.scanner__board .mini-center__hint {
+  display: none;
+}
+
+.scanner__board .mini-field {
+  padding: 4px 0 6px;
+  font-size: 5.8px;
+  line-height: 1.02;
+}
+
+.scanner__board .mini-pawn {
+  width: 6px;
+  height: 6px;
+}
+
+.scanner__board .mini-pawn.is-current {
+  width: 7px;
+  height: 7px;
+}
+
+.scanner__options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.scanner__options .btn {
+  width: 100%;
+  justify-content: center;
 }
 
 .scanner__top {
@@ -2868,17 +3080,17 @@ button.brand {
 .scanner__top h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.7rem, 5vw, 2.15rem);
+  font-size: clamp(1.35rem, 4.2vw, 1.75rem);
   font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.035em;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   color: #fffaf0;
 }
 
 .scanner__hint {
-  margin: -2px 0 0;
-  font-size: 0.91rem;
-  line-height: 1.5;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
   color: rgba(246, 240, 226, 0.72);
 }
 
@@ -2890,12 +3102,11 @@ button.brand {
 .scanner__stage {
   position: relative;
   align-self: center;
-  width: 100%;
-  max-width: 380px;
+  width: min(100%, 300px);
   aspect-ratio: 1 / 1;
   overflow: hidden;
   border: 1px solid rgba(246, 240, 226, 0.14);
-  border-radius: 26px;
+  border-radius: 22px;
   background: #071411;
   box-shadow:
     inset 0 0 0 1px rgba(0, 0, 0, 0.4),
@@ -2923,7 +3134,7 @@ button.brand {
   display: block;
   width: 100% !important;
   height: 100% !important;
-  border-radius: 25px;
+  border-radius: 21px;
   object-fit: cover !important;
 }
 
@@ -3128,7 +3339,7 @@ button.brand {
 .scanner__manual input {
   flex: 1;
   min-width: 0;
-  height: 48px;
+  height: 44px;
   padding: 0 14px;
   border: 1px solid rgba(246, 240, 226, 0.22);
   border-radius: 14px;
@@ -3154,8 +3365,8 @@ button.brand {
 
 .scanner__manual button {
   flex: 0 0 auto;
-  height: 48px;
-  padding: 0 22px;
+  height: 44px;
+  padding: 0 20px;
   border: 0;
   border-radius: 14px;
   background: var(--gold);
@@ -3487,6 +3698,14 @@ button.brand {
   .finish-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .scanner__layout.has-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scanner__board {
+    max-width: 250px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -3786,6 +4005,18 @@ button.brand {
   .scanner {
     padding-left: 14px;
     padding-right: 14px;
+  }
+
+  .scanner__layout.has-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scanner__stage {
+    width: min(100%, 240px);
+  }
+
+  .scanner__board {
+    max-width: 250px;
   }
 
   .modal-layer {

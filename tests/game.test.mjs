@@ -251,6 +251,39 @@ test('trzeci dublet z rzędu wysyła gracza do więzienia i kończy turę', () =
   assertError(goToJail(state), /już jest w więzieniu/);
 });
 
+test('trzeci dublet z rzędu automatycznie wysyła do więzienia', () => {
+  const state = started();
+  state.players[0].position = 5;
+  state.phase = 'await_end';
+
+  const first = extraRoll(state);
+  assert.equal(first.ok, true);
+  assert.equal(first.action, 'extra-roll');
+  assert.equal(state.doubles, 1);
+  assert.equal(state.phase, 'await_move');
+  assert.equal(state.players[0].inJail, false);
+
+  state.phase = 'await_end';
+  const second = extraRoll(state);
+  assert.equal(second.ok, true);
+  assert.equal(state.doubles, 2);
+  assert.equal(state.phase, 'await_move');
+
+  state.phase = 'await_end';
+  const third = extraRoll(state);
+  assert.equal(third.ok, true);
+  assert.equal(third.action, 'third-double-jail');
+  assert.equal(state.players[0].inJail, true);
+  assert.equal(state.players[0].position, 10);
+  assert.equal(state.currentPlayerId, 'p2');
+  assert.equal(state.phase, 'await_move');
+  assert.equal(state.doubles, 0, 'licznik dubletów zeruje się po turze');
+
+  setTurn(state, 'p1');
+  state.phase = 'await_end';
+  assertError(extraRoll(state), /W więzieniu/);
+});
+
 test('koniec tury bez skanowania i zarządzanie tylko na początku i końcu tury', () => {
   const state = started();
   assert.equal(canManageNow(state), true);

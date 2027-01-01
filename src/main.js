@@ -14,7 +14,7 @@ import {
   JAIL_POSITION,
   DECK_DEFINITIONS,
   formatMoney,
-} from './data.js?v=20261229a';
+} from './data.js?v=20270101a';
 import {
   activePlayers,
   addPlayer,
@@ -28,7 +28,6 @@ import {
   extraRoll,
   getPlayer,
   getPlayerByCardNumber,
-  goToJail,
   mortgageCost,
   mortgageProperty,
   ownsFullGroup,
@@ -41,11 +40,11 @@ import {
   sellBuilding,
   startGame,
   unmortgageProperty,
-} from './game.js?v=20261229a';
-import { parseCode } from './codes.js?v=20261229a';
-import { playerQrSvg } from './qr.js?v=20261229a';
-import { icon, fieldIcon } from './icons.js?v=20261229a';
-import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js?v=20261229a';
+} from './game.js?v=20270101a';
+import { parseCode } from './codes.js?v=20270101a';
+import { playerQrSvg } from './qr.js?v=20270101a';
+import { icon, fieldIcon } from './icons.js?v=20270101a';
+import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js?v=20270101a';
 
 const app = document.getElementById('app');
 const overlayRoot = document.getElementById('overlay-root');
@@ -474,7 +473,7 @@ function renderMiniBoard() {
     if (index === highlight) classes.push('is-target');
     const style = `grid-row:${row};grid-column:${col};--fc:${field.color};--ftint:${field.tint};${owner ? `--owner:${owner.color};` : ''}`;
     const pawnsHtml = pawns.length
-      ? `<span class="mini-pawns">${pawns.slice(0, 3).map((player) => `<i class="mini-pawn" style="--c:${player.color}"></i>`).join('')}${pawns.length > 3 ? `<span class="mini-pawns__more">+${pawns.length - 3}</span>` : ''}</span>`
+      ? `<span class="mini-pawns">${pawns.slice(0, 3).map((player) => `<i class="mini-pawn${player.id === state.currentPlayerId ? ' is-current' : ''}" style="--c:${player.color}"></i>`).join('')}${pawns.length > 3 ? `<span class="mini-pawns__more">+${pawns.length - 3}</span>` : ''}</span>`
       : '';
     const title = `${field.name} (${field.cardCode})${owner ? ` · ${owner.name}` : ''}`;
     return `<div class="${classes.join(' ')}" style="${style}" title="${esc(title)}"><span class="mini-field__label">${esc(field.mini)}</span>${pawnsHtml}</div>`;
@@ -486,6 +485,39 @@ function renderMiniBoard() {
     ${cells}
     <div class="mini-center"><span class="mini-center__kicker">Plansza + telefon</span><strong class="mini-center__logo">MONO<br><span>HYBRYDA</span></strong>${center}</div>
   </div>`;
+}
+
+function renderPlayerHand() {
+  const player = currentPlayer(state);
+  if (!player) return '';
+  const properties = playerProperties(state, player.id).sort((a, b) => a.index - b.index);
+  const count = properties.length;
+  const list = count
+    ? `<ul class="hand-list">${properties.map((field) => {
+      const ownership = state.ownership[field.index];
+      const houses = ownership?.houses ?? 0;
+      const badge = ownership?.mortgaged
+        ? '<span class="hand-card__badge hand-card__badge--warn">Zastawione</span>'
+        : houses === 5
+          ? '<span class="hand-card__badge hand-card__badge--gold">Hotel</span>'
+          : houses > 0
+            ? `<span class="hand-card__badge">${houses} ${houses === 1 ? 'dom' : 'domy'}</span>`
+            : '';
+      return `<li><button type="button" class="hand-card" data-action="open-panel" style="--fc:${field.color};--ftint:${field.tint}" title="${esc(field.name)} — zarządzaj w panelu">
+        <span class="hand-card__strip"></span>
+        <span class="hand-card__main">
+          <span class="hand-card__meta">${field.cardCode} · ${esc(field.groupName)}</span>
+          <span class="hand-card__name">${esc(field.name)}</span>
+        </span>
+        ${badge}
+      </button></li>`;
+    }).join('')}</ul>`
+    : `<p class="hand-empty">${icon('building')}<span>Nie masz jeszcze kart. Kup pierwszą posesję, skanując kartę pola, na którym stanie pionek.</span></p>`;
+
+  return `<section class="panel-card panel-card--hand" aria-labelledby="hand-title">
+    <div class="panel-card__head"><h2 id="hand-title">Twoje karty</h2><span>${esc(player.name)} · ${count} ${pluralProperties(count)}</span></div>
+    ${list}
+  </section>`;
 }
 
 function logVisual(kind) {
@@ -699,9 +731,15 @@ function buildGameView() {
     const houses = ownership?.houses ?? 0;
     const building = houses === 5 ? 'hotel' : houses > 0 ? `${houses} ${houses === 1 ? 'dom' : 'domy'}` : ownership?.mortgaged ? 'zastawione' : 'bez budynków';
     const ownField = field && ownership?.ownerId === player.id;
+    const doubles = state.doubles ?? 0;
+    const doubleLabel = doubles >= 2
+      ? 'Trzeci dublet — idę do więzienia'
+      : doubles === 1
+        ? 'Dublet — rzucam jeszcze raz (2. z rzędu)'
+        : 'Dublet — rzucam jeszcze raz';
     const secondaries = [];
     if (!player.inJail) {
-      secondaries.push({ label: 'Dublet — rzucam jeszcze raz', icon: 'dice', action: 'extra-roll' });
+      secondaries.push({ label: doubleLabel, icon: doubles >= 2 ? 'jail' : 'dice', action: 'extra-roll' });
     }
     secondaries.push({ label: 'Zarządzaj posesjami', icon: 'building', action: 'open-panel' });
     return {
@@ -709,7 +747,7 @@ function buildGameView() {
       title: player.inJail ? 'Tura w więzieniu' : 'Postój rozliczony',
       lead: player.inJail
         ? 'Tura w więzieniu jest rozliczona. Zakończ turę, aby przejść do następnego gracza.'
-        : 'Możesz jeszcze coś zbudować, sprzedać albo zastawić w panelu. Jeśli wypadł dublet, wybierz dodatkowy rzut. W przeciwnym razie zakończ turę.',
+        : 'Możesz jeszcze coś zbudować, sprzedać albo zastawić w panelu. Jeśli wypadł dublet, wybierz dodatkowy rzut — aplikacja liczy dublety z rzędu i po trzecim sama wyśle cię do więzienia. W przeciwnym razie zakończ turę.',
       visual: field && ownField
         ? fieldTagHtml(field, `${houses === 5 ? '<b>hotel</b>' : houses > 0 ? `<b>${houses} ${houses === 1 ? 'dom' : 'domy'}</b>` : '<b>twoja posesja</b>'} · ${esc(building)}`)
         : '',
@@ -779,6 +817,7 @@ function renderGame() {
           <div class="panel-card__head"><h2 id="board-title">Plansza</h2><span>Podgląd na żywo</span></div>
           ${renderMiniBoard()}
         </section>
+        ${renderPlayerHand()}
         <section class="panel-card" aria-labelledby="log-title">
           <div class="panel-card__head"><h2 id="log-title">Ostatnie zdarzenia</h2><span>${state.log.length} ${state.log.length === 1 ? 'wpis' : 'wpisów'}</span></div>
           ${logHtml}
@@ -946,7 +985,7 @@ function openRules() {
           <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Pieniądze za przejście przez Start doda sama, gdy zeskanujesz pole o niższym numerze niż poprzednie.</span></div></div>
           <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, aplikacja od razu poprosi o twoją kartę gracza. Przyłóż ją, a pieniądze znikną z salda i posesja będzie twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
           <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, zeskanuj kartę pola (może to zrobić właściciel). Aplikacja policzy czynsz i sama poprosi o twoją kartę gracza. Przyłóż ją, aby zapłacić. Przy mediach sam wpisz kwotę czynszu z rzutu kostkami i przyłóż kartę.</span></div></div>
-          <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Po rozliczeniu postoju wybierz „Dublet — rzucam jeszcze raz”, jeśli kostki pokazały dublet. Trzeci dublet wyślij do więzienia przyciskiem w panelu. W więzieniu dublet zwalnia od razu, a bez dubletu możesz przyłożyć kartę gracza i zapłacić 50 zł kaucji. Potem zeskanuj pole, na którym stanął pionek.</span></div></div>
+          <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Po rozliczeniu postoju wybierz „Dublet — rzucam jeszcze raz”, jeśli kostki pokazały dublet. Aplikacja liczy dublety z rzędu: trzeci dublet automatycznie wysyła gracza do więzienia i kończy turę. W więzieniu dublet zwalnia od razu, a bez dubletu możesz przyłożyć kartę gracza i zapłacić 50 zł kaucji. Potem zeskanuj pole, na którym stanął pionek.</span></div></div>
           <div class="rules__item"><span>${icon('spark')}</span><div><b>Karty, podatki, bankructwo</b><span>Pola Szansa i Kasa Społeczna losują kartę w aplikacji. Podatki i karty z opłatą rozliczysz kartą gracza — skaner otworzy się sam. Gdy brakuje gotówki, gracz bankrutuje.</span></div></div>
           <div class="rules__item"><span>${icon('building')}</span><div><b>Panel gry</b><span>Budowa, sprzedaż, zastaw i wykup są w panelu. Możesz z nich korzystać na początku tury i po rozliczeniu postoju. Tam też jest druk zestawu i pełna historia.</span></div></div>
         </div>
@@ -1144,7 +1183,6 @@ function panelTemplate() {
       <section class="panel__section">
         <h3 class="panel__section-title">Poza grą</h3>
         <div class="panel__utilities">
-          ${canManage && !player.inJail ? `<button type="button" class="btn btn--ghost" data-action="panel-jail">${icon('jail')}<span>Trzeci dublet — do więzienia</span></button>` : ''}
           <button type="button" class="btn btn--ghost" data-action="panel-print">${icon('printer')}<span>Drukuj zestaw</span></button>
           <button type="button" class="btn btn--ghost" data-action="panel-rules">${icon('info')}<span>Zasady i pomoc</span></button>
           <button type="button" class="btn btn--ghost" data-action="panel-new-game">${icon('plus')}<span>Nowa gra</span></button>
@@ -1183,17 +1221,6 @@ async function openPanel({ history = false } = {}) {
   activeOverlay = { type: 'panel' };
   renderPanel();
   overlayRoot.querySelector('.panel')?.focus({ preventScroll: true });
-}
-
-async function handlePanelJail() {
-  const result = goToJail(state);
-  if (!result.ok) {
-    showToast(result.error, 'error');
-    return;
-  }
-  await closeOverlay();
-  commitAndShowStage();
-  showToast('Gracz idzie do więzienia.');
 }
 
 async function handlePanelAction(action, index) {
@@ -1296,35 +1323,61 @@ function applyCameraChoice(raw) {
   if (activeOverlay?.type === 'scanner') startCamera(activeOverlay.session);
 }
 
+function scannerOptionsHtml() {
+  if (state.status !== 'playing') return '';
+  const view = buildGameView();
+  const options = (view.secondaries ?? []).filter(
+    (button) => !['scan-field', 'scan-player', 'scan-jail-bail'].includes(button.action),
+  );
+  return options
+    .map((button) => `<button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-option" data-option="${button.action}">${icon(button.icon)}<span>${esc(button.label)}</span></button>`)
+    .join('');
+}
+
 function scannerHtml(config) {
+  const inGame = state.status === 'playing';
+  const player = inGame ? currentPlayer(state) : null;
+  const options = scannerOptionsHtml();
+  const side = inGame
+    ? `<aside class="scanner__side">
+        <div class="scanner__side-head"><span>Plansza</span><span>${esc(player?.name ?? '')}</span></div>
+        <div class="scanner__board">${renderMiniBoard()}</div>
+        ${options ? `<div class="scanner__side-head scanner__side-head--gap"><span>Skróty</span></div><div class="scanner__options">${options}</div>` : ''}
+      </aside>`
+    : '';
   return `<div class="scanner is-loading" role="dialog" aria-modal="true" aria-labelledby="scanner-title" tabindex="-1">
-    <div class="scanner__inner">
+    <div class="scanner__inner${inGame ? ' is-wide' : ''}">
       <div class="scanner__top">
         <div><p class="eyebrow">Skaner QR</p><h2 id="scanner-title">${esc(config.title)}</h2></div>
         <button type="button" class="iconbtn iconbtn--light" data-action="close-overlay" aria-label="Zamknij skaner">${icon('close')}</button>
       </div>
-      <p class="scanner__hint">${config.hint}</p>
-      <div class="scanner__stage">
-        <div id="qr-reader"></div>
-        <div class="scanner__placeholder"><span class="spinner" aria-hidden="true"></span><span>Uruchamiam kamerę…</span></div>
-        <div class="scanner__frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-        <div class="scanner__status" hidden>Trzymaj kod w ramce</div>
-      </div>
-      <p class="scanner__error" id="scanner-error" role="alert" hidden></p>
-      <form class="scanner__manual" id="scanner-manual-form" novalidate>
-        <label for="scanner-manual-input">${esc(config.manualLabel || 'Kod z karty')}<span>${esc(config.manualHint || 'np. F07 lub P1')}</span></label>
-        <div class="scanner__manual-row">
-          <input id="scanner-manual-input" name="code" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(config.manualPlaceholder || 'F07')}" aria-describedby="scanner-error">
-          <button type="submit">OK</button>
+      <div class="scanner__layout${inGame ? ' has-side' : ''}">
+        <div class="scanner__col">
+          <p class="scanner__hint">${config.hint}</p>
+          <div class="scanner__stage">
+            <div id="qr-reader"></div>
+            <div class="scanner__placeholder"><span class="spinner" aria-hidden="true"></span><span>Uruchamiam kamerę…</span></div>
+            <div class="scanner__frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <div class="scanner__status" hidden>Trzymaj kod w ramce</div>
+          </div>
+          <p class="scanner__error" id="scanner-error" role="alert" hidden></p>
+          <form class="scanner__manual" id="scanner-manual-form" novalidate>
+            <label for="scanner-manual-input">${esc(config.manualLabel || 'Kod z karty')}<span>${esc(config.manualHint || 'np. F07 lub P1')}</span></label>
+            <div class="scanner__manual-row">
+              <input id="scanner-manual-input" name="code" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(config.manualPlaceholder || 'F07')}" aria-describedby="scanner-error">
+              <button type="submit">OK</button>
+            </div>
+          </form>
+          <div class="scanner__tools">
+            <button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-file">${icon('image')}<span>Wybierz zdjęcie QR</span></button>
+            <button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-retry" hidden>${icon('camera')}<span>Włącz kamerę</span></button>
+            <label class="scanner__camera"><span>Kamera</span><select id="camera-select" aria-label="Wybierz kamerę">${cameraOptionsHtml([])}</select></label>
+            <input type="file" id="qr-file" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true">
+          </div>
         </div>
-      </form>
-      <div class="scanner__tools">
-        <button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-file">${icon('image')}<span>Wybierz zdjęcie QR</span></button>
-        <button type="button" class="btn btn--on-dark btn--sm" data-action="scanner-retry" hidden>${icon('camera')}<span>Włącz kamerę</span></button>
-        <label class="scanner__camera"><span>Kamera</span><select id="camera-select" aria-label="Wybierz kamerę">${cameraOptionsHtml([])}</select></label>
-        <input type="file" id="qr-file" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true">
+        ${side}
       </div>
-      <p class="scanner__foot">Kamera działa przez HTTPS (lub localhost). Kod wpisany ręcznie i zdjęcie QR zadziałają zawsze. Telefon może leżeć na stole — wybierz przednią kamerę albo kamerę laptopa.</p>
+      <p class="scanner__foot">Kamera działa przez HTTPS (lub localhost). Kod wpisany ręcznie i zdjęcie QR zadziałają zawsze.</p>
     </div>
   </div>`;
 }
@@ -1901,6 +1954,12 @@ async function handleAction(action, target) {
     case 'scanner-retry':
       await retryCamera();
       return;
+    case 'scanner-option': {
+      const option = target.dataset.option;
+      await closeOverlay();
+      if (option) await handleAction(option, target);
+      return;
+    }
     case 'start-new':
       if (hasSavedGame()) await confirmNewGame();
       else await resetToLobby();
@@ -1987,6 +2046,7 @@ async function handleAction(action, target) {
         return;
       }
       commitAndShowStage();
+      if (result.action === 'third-double-jail') showToast('Trzeci dublet — gracz idzie do więzienia.');
       return;
     }
     case 'decline': {
@@ -2012,9 +2072,6 @@ async function handleAction(action, target) {
     case 'panel-mortgage':
     case 'panel-unmortgage':
       await handlePanelAction(action, target.dataset.index);
-      return;
-    case 'panel-jail':
-      await handlePanelJail();
       return;
     case 'panel-print':
       await openPrint('board');

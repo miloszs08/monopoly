@@ -36,7 +36,7 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 
 - Ekran startowy, lobby z dodawaniem i usuwaniem graczy (2–6 osób), imiona, wybór kart.
 - Dodawanie gracza przez kamerę, zdjęcie QR albo kod ręczny (`P1`–`P6`).
-- Ruch bez wpisywania kostek: gracz rzuca prawdziwymi kostkami, przesuwa pionek i skanuje pole, na którym stanął. Po rozliczeniu wybiera „Dublet — rzucam jeszcze raz” albo „Zakończ turę”. Trzeci dublet wysyła do więzienia przycisk w panelu.
+- Ruch bez wpisywania kostek: gracz rzuca prawdziwymi kostkami, przesuwa pionek i skanuje pole, na którym stanął. Po rozliczeniu wybiera „Dublet — rzucam jeszcze raz” albo „Zakończ turę”. Aplikacja liczy dublety z rzędu: trzeci dublet automatycznie wysyła gracza do więzienia i kończy turę.
 - Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`). Premia za Start (200 zł) dolicza się sama, gdy zeskanowane pole ma niższy numer niż poprzednie.
 - Zakup posesji: po zeskanowaniu wolnego pola skaner karty gracza otwiera się sam. Przyłożenie karty kupuje posesję; jest też opcja „Nie kupuję”.
 - Czynsz z cudzego pola (z domami/hotelem, dworce i media): po zeskanowaniu pola aplikacja liczy należność i sama otwiera skaner karty płatnika. Przyłożenie karty pobiera czynsz i przekazuje go właścicielowi. Przy mediach sam wpisujesz kwotę czynszu z rzutu kostkami (4 × albo 10 × suma oczek) i przykładasz kartę — aplikacja nie musi znać wyniku kostek.
@@ -45,8 +45,9 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 - Karty Szansa i Kasa Społeczna losowane w aplikacji (talie po 12 kart).
 - Bankructwo: dług wobec gracza przechodzi z gotówką i posesjami na właściciela, dług wobec banku wraca do banku. Gra kończy się, gdy zostaje jeden aktywny gracz.
 - Panel boczny: budowa/sprzedaż domów, hotel, zastaw i wykup zastawu, gracze, historia ruchów, dostęp do druku i zasad, nowa gra.
-- Pełna historia zdarzeń i podgląd planszy na żywo z pionkami, właścicielami i aktualnie skanowanym polem.
-- Skaner QR: wybór kamery (przednia, tylna albo konkretna kamera wykryta w urządzeniu, np. kamera laptopa); wybór zapisuje się na urządzeniu.
+- Pełna historia zdarzeń i podgląd planszy na żywo z pionkami, właścicielami i aktualnie skanowanym polem (pole tury ma jasnozieloną ramkę, innej barwy niż gracze).
+- Podgląd posiadanych kart: sekcja „Twoje karty” na ekranie gry i lista posesji w panelu.
+- Skaner QR: kompaktowy ekran z podglądem planszy i skrótami (np. „Zakończ turę”, „Nie kupuję”); wybór kamery (przednia, tylna albo konkretna kamera wykryta w urządzeniu, np. kamera laptopa); wybór zapisuje się na urządzeniu.
 - Wydruk: plansza z ilustracjami i nazwami, bez kodów QR (4 strony A4 poziomo), 40 kart pól z kodami QR (5 stron A4 pionowo), 6 kart graczy z kodami QR (1 strona A4 pionowo).
 
 ## Jak uruchomić

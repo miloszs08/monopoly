@@ -14,7 +14,7 @@ import {
   MAX_PLAYERS,
   PLAYER_CARDS,
   formatMoney,
-} from './data.js?v=20261229a';
+} from './data.js?v=20270101a';
 
 const MANAGED_PHASES = ['await_move', 'await_end'];
 
@@ -47,6 +47,7 @@ export function createLobbyState() {
     log: [],
     logSeq: 0,
     winnerId: null,
+    doubles: 0,
   };
 }
 
@@ -175,6 +176,7 @@ export function startGame(state, rng = Math.random) {
   state.log = [];
   state.logSeq = 0;
   state.winnerId = null;
+  state.doubles = 0;
 
   for (const player of state.players) {
     player.balance = START_BALANCE;
@@ -276,6 +278,7 @@ function sendToJail(state, player) {
   player.position = JAIL_POSITION;
   player.inJail = true;
   player.jailRolls = 0;
+  state.doubles = 0;
   clearPending(state);
   addLog(state, `${player.name} trafia do więzienia.`, { kind: 'jail', playerId: player.id });
 }
@@ -299,6 +302,7 @@ function finishAction(state) {
 
 function endTurn(state) {
   clearPending(state);
+  state.doubles = 0;
 
   const nextId = nextActivePlayerId(state, state.currentPlayerId);
   if (!nextId) {
@@ -311,7 +315,11 @@ function endTurn(state) {
   state.phase = 'await_move';
 }
 
-/** Gracz wyrzucił dublet: ten sam gracz rzuca i skanuje pole jeszcze raz. */
+/**
+ * Gracz wyrzucił dublet: ten sam gracz rzuca i skanuje pole jeszcze raz.
+ * Trzeci dublet z rzędu wysyła gracza do więzienia i kończy turę — aplikacja
+ * liczy dublety sama, więc nie ma osobnego przycisku „idź do więzienia”.
+ */
 export function extraRoll(state) {
   if (state.status !== 'playing' || state.phase !== 'await_end') {
     return fail('Dodatkowy rzut można wybrać tylko po rozliczeniu postoju.');
@@ -319,13 +327,24 @@ export function extraRoll(state) {
   const player = currentPlayer(state);
   if (!player?.active) return fail('Brak aktywnego gracza.');
   if (player.inJail) return fail('W więzieniu nie ma dodatkowego rzutu.');
+  const doubles = state.doubles ?? 0;
+  if (doubles >= 2) {
+    addLog(state, `${player.name} wyrzucił trzeci dublet z rzędu i idzie do więzienia.`, {
+      kind: 'jail',
+      playerId: player.id,
+    });
+    sendToJail(state, player);
+    endTurn(state);
+    return ok({ action: 'third-double-jail' });
+  }
+  state.doubles = doubles + 1;
   clearPending(state);
   state.phase = 'await_move';
-  addLog(state, `${player.name} ma dublet i rzuca ponownie.`, {
+  addLog(state, `${player.name} ma dublet i rzuca ponownie (${state.doubles}. dublet z rzędu).`, {
     kind: 'roll',
     playerId: player.id,
   });
-  return ok({ action: 'extra-roll' });
+  return ok({ action: 'extra-roll', doubles: state.doubles });
 }
 
 /** Trzeci dublet z rzędu: gracz idzie do więzienia, a tura przechodzi dalej. */
