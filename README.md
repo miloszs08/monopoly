@@ -24,7 +24,7 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 - **Karta QR + plan B.** Na planszy są nazwy i ilustracje, a kody QR są tylko na kartach pól i kartach graczy. Gdy kamera nie działa (brak HTTPS, brak zgody, słabe światło), kod można wpisać ręcznie albo wybrać zdjęcie QR z galerii.
 - **Własna plansza „MONO HYBRYDA”.** 40 pól, 22 nieruchomości, 4 dworce, 2 media, podatki, Szansa i Kasa Społeczna, waluta zł. Inspiracja klasycznym Monopoly, bez kopiowania nazw i szaty graficznej.
 - **Dane tylko na telefonie.** Stan gry i ustawienia (także wybór kamery) są w `localStorage`, gra zapisuje się sama.
-- **Prototyp bez licytacji i ręcznych korekt salda.** Ważniejsze jest sprawdzenie głównego przepływu niż wszystkie wyjątki.
+- **Prototyp bez ręcznych korekt salda.** Ważniejsze jest sprawdzenie głównego przepływu niż wszystkie wyjątki.
 
 **Ryzyka i ograniczenia**
 
@@ -39,6 +39,7 @@ Hybrydowa gra planszowa: fizyczna plansza z ilustracjami i karty pól z kodami Q
 - Ruch bez wpisywania kostek: gracz rzuca prawdziwymi kostkami, przesuwa pionek i skanuje pole, na którym stanął. Po rozliczeniu wybiera „Dublet — rzucam jeszcze raz” albo „Zakończ turę”. Aplikacja liczy dublety z rzędu: trzeci dublet automatycznie wysyła gracza do więzienia i kończy turę.
 - Skan pola po ruchu (`F0`–`F39` lub `F00`–`F39`). Premia za Start (200 zł) dolicza się sama, gdy zeskanowane pole ma niższy numer niż poprzednie.
 - Zakup posesji: po zeskanowaniu wolnego pola skaner karty gracza otwiera się sam. Przyłożenie karty kupuje posesję; jest też opcja „Nie kupuję”.
+- Licytacja: gdy gracz nie kupi pola, pole trafia na licytację. Aplikacja po kolei wskazuje graczy. Wskazany gracz wpisuje kwotę (od najwyższej oferty + 1 zł) i podbija albo się wycofuje. Ostatnia oferta wygrywa — zwycięzca od razu płaci i dostaje pole. Gdy wszyscy się wycofają, pole zostaje wolne.
 - Czynsz z cudzego pola (z domami/hotelem, dworce i media): po zeskanowaniu pola aplikacja liczy należność i sama otwiera skaner karty płatnika. Przyłożenie karty pobiera czynsz i przekazuje go właścicielowi. Przy mediach sam wpisujesz kwotę czynszu z rzutu kostkami (4 × albo 10 × suma oczek) i przykładasz kartę — aplikacja nie musi znać wyniku kostek.
 - Podatki i karty z opłatą: skaner karty płatnika otwiera się sam po zeskanowaniu pola; przyłożenie karty pobiera opłatę.
 - Więzienie: gracz wychodzi dubletem albo płaci 50 zł kaucji kartą gracza, potem skanuje pole, na którym stanął pionek. Może też zostać i zakończyć turę.
@@ -88,7 +89,7 @@ Wejdź na telefonie pod `http://ADRES-KOMPUTERA:4173`. Po HTTP kamera może być
 2. „Rozpocznij grę”. Telefon pokazuje, kto rzuca.
 3. Rzuć prawdziwymi kostkami na stole i przesuń pionek na planszy.
 4. Zeskanuj kartę pola, na którym stanął pionek.
-5. Jeśli pole jest wolne: aplikacja od razu otworzy skaner karty gracza. Przyłóż kartę, aby kupić, albo wybierz „Nie kupuję”.
+5. Jeśli pole jest wolne: aplikacja od razu otworzy skaner karty gracza. Przyłóż kartę, aby kupić, albo wybierz „Nie kupuję” — wtedy zaczyna się licytacja. Aplikacja wskazuje, kto licytuje; wpisz kwotę i podbij albo wybierz „Wycofuję się”.
 6. Jeśli pole należy do kogoś innego: aplikacja policzy czynsz i sama otworzy skaner karty gracza. Przyłóż kartę płatnika, aby zapłacić. Przy mediach wpisz kwotę czynszu z rzutu kostkami (4 × albo 10 × suma oczek) i przyłóż kartę.
 7. Na początku tury lub po rozliczeniu postoju otwórz „Panel”, aby budować, sprzedawać, zastawiać i wykupować. Jeśli po rozliczeniu wypadł dublet, wybierz „Dublet — rzucam jeszcze raz”. W przeciwnym razie wybierz „Zakończ turę”.
 
@@ -166,13 +167,13 @@ tests/game.test.mjs      22 testy logiki (Node test runner)
 npm test
 ```
 
-Uruchamia 22 testy logiki gry: lobby, start, skan pola, dublet, więzienie, zakup, czynsz, media, podatki, karty, budowa, sprzedaż, zastaw, bankructwo i koniec gry.
+Uruchamia 25 testów logiki gry: lobby, start, skan pola, dublet, więzienie, zakup, licytacja, czynsz, media, podatki, karty, budowa, sprzedaż, zastaw, bankructwo i koniec gry.
 
 Testy przeglądarkowe (Playwright + Chrome) zostały wykonane podczas tworzenia prototypu: przepływ lobby → gra → skan → zakup → czynsz → bankructwo, więzienie, panel, modale, wydruk PDF (4 strony planszy poziom, 5 stron kart pól pion, 1 strona kart graczy pion) oraz układ na szerokościach 360, 390, 768 i 1440 px. Nie są dołączone do repozytorium, bo wymagają lokalnego Chrome i pakietu `playwright-core`.
 
 ## Ograniczenia v1
 
-- Brak licytacji i ręcznych korekt salda.
+- Brak ręcznych korekt salda.
 - Brak kart „wyjdź z więzienia”.
 - Brak sprzedaży posesji między graczami; jest zastaw i bankructwo.
 - Sprzedaż hotelu zwraca połowę kosztu budowy i przywraca 4 domy; sprzedaż domu zwraca połowę kosztu.
@@ -186,7 +187,7 @@ Testy przeglądarkowe (Playwright + Chrome) zostały wykonane podczas tworzenia 
 ## Możliwe następne kroki
 
 - Synchronizacja kilku telefonów (np. przez pokój z kodem).
-- Licytacje i handel między graczami.
+- Handel między graczami.
 - Karty „wyjdź z więzienia” i bardziej rozbudowane talie.
 - PWA z trybem offline i instalacją na ekranie głównym.
 - Statystyki, dźwięki i większe plansze tematyczne.

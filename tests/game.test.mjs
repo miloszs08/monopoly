@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 
 import {
   addPlayer,
+  auctionBid,
+  auctionPass,
   buildHouse,
   calculateRent,
   canManageNow,
   payUtility,
   createLobbyState,
+  currentBidder,
   currentPlayer,
   declinePurchase,
   endTurnAction,
@@ -128,6 +131,12 @@ test('zakup: brak środków, rezygnacja i dublet', () => {
   assert.equal(state.ownership[39], undefined);
 
   assert.equal(declinePurchase(state).ok, true);
+  assert.equal(state.phase, 'await_auction', 'rezygnacja z zakupu zaczyna licytację');
+  assert.equal(currentBidder(state).id, 'p1', 'pierwszy licytuje gracz, który zrezygnował');
+  assert.equal(auctionPass(state).ok, true);
+  assert.equal(currentBidder(state).id, 'p2');
+  const unsold = auctionPass(state);
+  assert.equal(unsold.action, 'auction-unsold');
   assert.equal(state.phase, 'await_end');
 
   const again = extraRoll(state);
@@ -137,6 +146,69 @@ test('zakup: brak środków, rezygnacja i dublet', () => {
   assert.equal(state.turn, 1);
 
   assertError(extraRoll(state), /po rozliczeniu/);
+});
+
+test('licytacja: podbicie, wycofanie i wygrana najwyższą ofertą', () => {
+  const state = started();
+  state.players[0].position = 37;
+  scanField(state, 39); // Kraków, 400 zł
+  assert.equal(declinePurchase(state).ok, true);
+  assert.equal(state.phase, 'await_auction');
+  assert.equal(currentBidder(state).id, 'p1');
+  assert.equal(state.pendingPurchase, null);
+  assert.equal(state.turn, 1);
+
+  assertError(auctionBid(state, 0), /wpisz kwotę/i);
+  assertError(auctionBid(state, 100.5), /wpisz kwotę/i);
+  assertError(auctionBid(state, 2000), /Brakuje/);
+  assert.equal(state.players[0].balance, 1500, 'błędna oferta nie zmienia salda');
+
+  const first = auctionBid(state, 100);
+  assert.equal(first.ok, true);
+  assert.equal(first.action, 'auction-bid');
+  assert.equal(currentBidder(state).id, 'p2');
+  assertError(auctionBid(state, 100), /Minimalna oferta to 101 zł/);
+  assertError(auctionBid(state, 50), /Minimalna oferta/);
+
+  const second = auctionBid(state, 120);
+  assert.equal(second.ok, true);
+  assert.equal(currentBidder(state).id, 'p1');
+
+  const pass = auctionPass(state); // Anna się wycofuje — Piotr wygrywa za 120 zł
+  assert.equal(pass.ok, true);
+  assert.equal(pass.action, 'auction-won');
+  assert.equal(pass.winner.id, 'p2');
+  assert.equal(pass.price, 120);
+  assert.equal(state.ownership[39].ownerId, 'p2');
+  assert.equal(state.players[1].balance, 1380);
+  assert.equal(state.players[0].balance, 1500);
+  assert.equal(state.auction, null);
+  assert.equal(state.phase, 'await_end');
+  assert.equal(state.currentPlayerId, 'p1', 'tura wraca do gracza, który zrezygnował');
+  assert.equal(state.turn, 1);
+  assertError(auctionBid(state, 10), /Teraz nie ma licytacji/);
+});
+
+test('licytacja: po wycofaniu pierwszego gracza drugi kupuje za minimalną ofertę', () => {
+  const state = started();
+  state.players[0].position = 37;
+  scanField(state, 39); // Kraków, 400 zł
+  declinePurchase(state);
+
+  const pass = auctionPass(state); // Anna się wycofuje
+  assert.equal(pass.ok, true);
+  assert.equal(pass.action, 'auction-pass');
+  assert.equal(currentBidder(state).id, 'p2');
+  assert.equal(state.phase, 'await_auction', 'Piotr nadal może licytować');
+
+  const bid = auctionBid(state, 1);
+  assert.equal(bid.ok, true);
+  assert.equal(bid.action, 'auction-won');
+  assert.equal(bid.winner.id, 'p2');
+  assert.equal(bid.price, 1);
+  assert.equal(state.players[1].balance, 1499);
+  assert.equal(state.ownership[39].ownerId, 'p2');
+  assert.equal(state.phase, 'await_end');
 });
 
 test('czynsz: skan pola, karta płatnika i koniec tury', () => {
@@ -230,6 +302,9 @@ test('dublet daje dodatkowy ruch tego samego gracza', () => {
 
   assert.equal(scanField(state, 12).ok, true);
   assert.equal(declinePurchase(state).ok, true);
+  assert.equal(auctionPass(state).ok, true);
+  assert.equal(auctionPass(state).ok, true);
+  assert.equal(state.phase, 'await_end');
   assert.equal(endTurnAction(state).ok, true);
   assert.equal(state.currentPlayerId, 'p2');
   assert.equal(state.phase, 'await_move');

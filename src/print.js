@@ -8,10 +8,10 @@ import {
   PLAYER_CARDS,
   RAILROAD_RENTS,
   formatMoney,
-} from './data.js?v=20270101a';
-import { fieldQrSvg, playerQrSvg } from './qr.js?v=20270101a';
-import { boardArt } from './board-art.js?v=20270101a';
-import { fieldIcon, icon } from './icons.js?v=20270101a';
+} from './data.js?v=20270101b';
+import { fieldQrSvg, playerQrSvg } from './qr.js?v=20270101b';
+import { boardArt } from './board-art.js?v=20270101b';
+import { fieldIcon, icon } from './icons.js?v=20270101b';
 
 export const PRINT_TABS = [
   { id: 'board', label: 'Plansza', meta: '4 strony A4', pages: 4, help: 'Plansza: A4, poziomo, skala 100%, marginesy: brak. Po wydruku przytnij arkusze wzdłuż linii planszy i ułóż je 2 × 2.' },

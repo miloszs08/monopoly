@@ -14,14 +14,17 @@ import {
   JAIL_POSITION,
   DECK_DEFINITIONS,
   formatMoney,
-} from './data.js?v=20270101a';
+} from './data.js?v=20270101b';
 import {
   activePlayers,
   addPlayer,
+  auctionBid,
+  auctionPass,
   buildHouse,
   calculateRent,
   canManageNow,
   createLobbyState,
+  currentBidder,
   currentPlayer,
   declinePurchase,
   endTurnAction,
@@ -40,11 +43,11 @@ import {
   sellBuilding,
   startGame,
   unmortgageProperty,
-} from './game.js?v=20270101a';
-import { parseCode } from './codes.js?v=20270101a';
-import { playerQrSvg } from './qr.js?v=20270101a';
-import { icon, fieldIcon } from './icons.js?v=20270101a';
-import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js?v=20270101a';
+} from './game.js?v=20270101b';
+import { parseCode } from './codes.js?v=20270101b';
+import { playerQrSvg } from './qr.js?v=20270101b';
+import { icon, fieldIcon } from './icons.js?v=20270101b';
+import { PRINT_TABS, PRINT_VARIANTS, renderPrintDoc } from './print.js?v=20270101b';
 
 const app = document.getElementById('app');
 const overlayRoot = document.getElementById('overlay-root');
@@ -62,6 +65,7 @@ const PIPS = {
 const PHASE_LABELS = {
   await_move: 'Ruch',
   await_purchase: 'Zakup',
+  await_auction: 'Licytacja',
   await_payment: 'Płatność',
   await_utility: 'Czynsz za media',
   await_end: 'Koniec tury',
@@ -126,6 +130,7 @@ function validateState(saved) {
     if (!saved.players.some((player) => player.id === saved.currentPlayerId && player.active)) return false;
     if (saved.phase === 'await_payment' && !saved.pendingPayment) return false;
     if (saved.phase === 'await_purchase' && saved.pendingPurchase == null) return false;
+    if (saved.phase === 'await_auction' && !saved.auction) return false;
     if (saved.phase === 'await_utility' && !saved.pendingUtility) return false;
   }
   if (saved.status === 'finished' && !saved.winnerId) return false;
@@ -223,6 +228,35 @@ function hasPips(value) {
 function pipsHtml(value) {
   const active = hasPips(Number(value));
   return Array.from({ length: 9 }, (_, index) => `<i${active.includes(index) ? ' class="on"' : ''}></i>`).join('');
+}
+
+function auctionHtml(bidder, auction) {
+  const minimum = auction.highestBid + 1;
+  const canBid = bidder.balance >= minimum;
+  const highest = auction.highestBidderId ? getPlayer(state, auction.highestBidderId) : null;
+  return `<div class="auction-box">
+    <div class="auction-box__who">
+      ${avatarHtml(bidder)}
+      <div class="auction-box__main">
+        <span class="sum-picker__label">Teraz licytuje</span>
+        <strong class="auction-box__name">${esc(bidder.name)}</strong>
+        <span class="auction-box__cash">Gotówka: ${money(bidder.balance)}</span>
+      </div>
+      <div class="auction-box__highest">
+        <span class="sum-picker__label">Najwyższa oferta</span>
+        <strong>${auction.highestBid > 0 ? money(auction.highestBid) : '—'}</strong>
+        <span class="auction-box__cash">${highest ? esc(highest.name) : 'brak ofert'}</span>
+      </div>
+    </div>
+    <label class="sum-picker__label" for="auction-amount">Twoja oferta (min. ${money(minimum)})</label>
+    <div class="auction-box__row">
+      <input class="sum-input" id="auction-amount" name="auction-amount" type="number" inputmode="numeric" min="${minimum}" step="1" placeholder="np. ${minimum}" autocomplete="off"${canBid ? '' : ' disabled'}>
+      <div class="auction-box__buttons">
+        <button type="button" class="btn btn--primary" data-action="auction-bid"${canBid ? '' : ' disabled'}>${icon('plus')}<span>Podbij</span></button>
+        <button type="button" class="btn btn--on-dark" data-action="auction-pass">${icon('close')}<span>Wycofuję się</span></button>
+      </div>
+    </div>
+  </div>`;
 }
 
 function utilityAmountHtml(multiplier) {
@@ -445,6 +479,8 @@ function highlightFieldIndex() {
   switch (state.phase) {
     case 'await_purchase':
       return state.pendingPurchase;
+    case 'await_auction':
+      return state.auction?.fieldIndex ?? current?.position ?? null;
     case 'await_payment':
       return state.pendingPayment?.fieldIndex ?? current?.position ?? null;
     case 'await_utility':
@@ -528,6 +564,7 @@ function logVisual(kind) {
     case 'rent':
       return { tone: 'out', icon: 'wallet' };
     case 'buy':
+    case 'bid':
       return { tone: 'gold', icon: 'building' };
     case 'build':
       return { tone: 'gold', icon: 'home' };
@@ -639,8 +676,8 @@ function buildGameView() {
       eyebrow: 'Zakup posesji',
       title: field.name,
       lead: canAfford
-        ? `Przyłóż swoją kartę gracza (<b>${player.cardCode}</b>), aby kupić posesję za <b>${money(field.price)}</b>. Gotówka zniknie z salda, a pole od razu będzie twoje.`
-        : 'Nie masz dość gotówki, aby kupić tę posesję. Wybierz „Nie kupuję”, a przejdziesz do końca tury.',
+        ? `Przyłóż swoją kartę gracza (<b>${player.cardCode}</b>), aby kupić posesję za <b>${money(field.price)}</b>. Gotówka zniknie z salda, a pole od razu będzie twoje. Jeśli wybierzesz „Nie kupuję”, pole trafi na licytację.`
+        : 'Nie masz dość gotówki, aby kupić tę posesję. Wybierz „Nie kupuję”, a pole trafi na licytację — wtedy gracze podbijają kwotę albo się wycofują.',
       visual: fieldTagHtml(field, `<b>${money(field.price)}</b> · twoje saldo: ${money(player.balance)}`),
       steps: standardSteps(1),
       tag: `Pole ${field.cardCode}`,
@@ -650,6 +687,33 @@ function buildGameView() {
       extra: '',
       tone: '',
     };
+  }
+
+  if (state.phase === 'await_auction') {
+    const auction = state.auction;
+    const field = auction ? FIELD_BY_INDEX.get(auction.fieldIndex) : null;
+    const bidder = currentBidder(state);
+    if (auction && field && bidder) {
+      const highest = auction.highestBidderId ? getPlayer(state, auction.highestBidderId) : null;
+      const minimum = auction.highestBid + 1;
+      const short = bidder.balance < minimum;
+      const lead = `<b>${esc(bidder.name)}</b> licytuje teraz. ${auction.highestBid > 0
+        ? `Najwyższa oferta to <b>${money(auction.highestBid)}</b> (${esc(highest?.name ?? '')}).`
+        : 'Nie ma jeszcze żadnej oferty.'} Wpisz kwotę od <b>${money(minimum)}</b> do <b>${money(bidder.balance)}</b> i podbij albo wycofaj się. Licytacja kończy się, gdy zostanie jedna oferta.`;
+      return {
+        eyebrow: 'Licytacja',
+        title: field.name,
+        lead,
+        visual: fieldTagHtml(field, `${auction.highestBid > 0 ? `najwyższa oferta: <b>${money(auction.highestBid)}</b> · ${esc(highest?.name ?? '')}` : '<b>brak ofert</b>'} · licytuje: <b>${esc(bidder.name)}</b>`),
+        steps: standardSteps(1),
+        tag: `Pole ${field.cardCode}`,
+        primary: null,
+        secondaries: [],
+        notices: short ? [{ tone: 'danger', html: `Brakuje <b>${money(minimum - bidder.balance)}</b> na minimalną ofertę. <b>${esc(bidder.name)}</b> może się tylko wycofać.` }] : [],
+        extra: auctionHtml(bidder, auction),
+        tone: '',
+      };
+    }
   }
 
   if (state.phase === 'await_utility') {
@@ -983,13 +1047,13 @@ function openRules() {
         <p>Telefon jest wspólnym bankiem i sędzią. Nie trzeba klikać „kup” ani „pobierz opłatę” — wystarczy skanować karty.</p>
         <div class="rules">
           <div class="rules__item"><span>${icon('dice')}</span><div><b>Rzut i skan pola</b><span>Rzuć prawdziwymi kostkami, przesuń pionek i zeskanuj kartę pola, na którym stanął. Aplikacja rozliczy postój. Pieniądze za przejście przez Start doda sama, gdy zeskanujesz pole o niższym numerze niż poprzednie.</span></div></div>
-          <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji</b><span>Gdy pole nie ma właściciela, aplikacja od razu poprosi o twoją kartę gracza. Przyłóż ją, a pieniądze znikną z salda i posesja będzie twoja. Możesz też wybrać „Nie kupuję”.</span></div></div>
+          <div class="rules__item"><span>${icon('card')}</span><div><b>Zakup posesji i licytacja</b><span>Gdy pole nie ma właściciela, aplikacja od razu poprosi o twoją kartę gracza. Przyłóż ją, a pieniądze znikną z salda i posesja będzie twoja. Możesz też wybrać „Nie kupuję” — wtedy pole trafia na licytację. Aplikacja pokazuje, kto licytuje, a ten gracz wpisuje kwotę i podbija albo się wycofuje. Ostatnia oferta wygrywa i gracz płaci ją od razu.</span></div></div>
           <div class="rules__item"><span>${icon('users')}</span><div><b>Czynsz za postój</b><span>Gdy staniesz na cudzym polu, zeskanuj kartę pola (może to zrobić właściciel). Aplikacja policzy czynsz i sama poprosi o twoją kartę gracza. Przyłóż ją, aby zapłacić. Przy mediach sam wpisz kwotę czynszu z rzutu kostkami i przyłóż kartę.</span></div></div>
           <div class="rules__item"><span>${icon('jail')}</span><div><b>Dublet i więzienie</b><span>Po rozliczeniu postoju wybierz „Dublet — rzucam jeszcze raz”, jeśli kostki pokazały dublet. Aplikacja liczy dublety z rzędu: trzeci dublet automatycznie wysyła gracza do więzienia i kończy turę. W więzieniu dublet zwalnia od razu, a bez dubletu możesz przyłożyć kartę gracza i zapłacić 50 zł kaucji. Potem zeskanuj pole, na którym stanął pionek.</span></div></div>
           <div class="rules__item"><span>${icon('spark')}</span><div><b>Karty, podatki, bankructwo</b><span>Pola Szansa i Kasa Społeczna losują kartę w aplikacji. Podatki i karty z opłatą rozliczysz kartą gracza — skaner otworzy się sam. Gdy brakuje gotówki, gracz bankrutuje.</span></div></div>
           <div class="rules__item"><span>${icon('building')}</span><div><b>Panel gry</b><span>Budowa, sprzedaż, zastaw i wykup są w panelu. Możesz z nich korzystać na początku tury i po rozliczeniu postoju. Tam też jest druk zestawu i pełna historia.</span></div></div>
         </div>
-        <p class="rules__note">Prototyp nie prowadzi licytacji ani ręcznych korekt salda. Kamera działa przez HTTPS; gdy jej nie ma, wpisz kod z karty lub wybierz zdjęcie QR.</p>
+        <p class="rules__note">Prototyp nie ma ręcznych korekt salda ani handlu między graczami. Kamera działa przez HTTPS; gdy jej nie ma, wpisz kod z karty lub wybierz zdjęcie QR.</p>
         <div class="modal__actions"><button type="button" class="btn btn--primary" data-action="close-overlay">Rozumiem</button></div>
       </div>
     </div>`;
@@ -1943,6 +2007,20 @@ function confirmNewGame() {
   });
 }
 
+function auctionToast(result) {
+  if (result.action === 'auction-won') {
+    return `${result.winner.name} wygrywa licytację pola ${result.field.name} za ${money(result.price)}.`;
+  }
+  if (result.action === 'auction-unsold') return `Nikt nie kupił pola ${result.field?.name ?? ''}.`;
+  if (result.action === 'auction-bid') {
+    return `Podbito do ${money(result.amount)}. Teraz licytuje ${currentBidder(state)?.name ?? ''}.`;
+  }
+  if (result.action === 'auction-pass') {
+    return `Wycofanie przyjęte. Teraz licytuje ${currentBidder(state)?.name ?? ''}.`;
+  }
+  return '';
+}
+
 async function handleAction(action, target) {
   switch (action) {
     case 'close-overlay':
@@ -2051,8 +2129,46 @@ async function handleAction(action, target) {
     }
     case 'decline': {
       const result = declinePurchase(state);
-      if (!result.ok) showToast(result.error, 'error');
-      else commitAndShowStage();
+      if (!result.ok) {
+        showToast(result.error, 'error');
+        return;
+      }
+      commitAndShowStage();
+      if (result.action === 'auction-start') {
+        showToast(`Zaczyna się licytacja. Pierwszy licytuje ${result.bidder.name}.`);
+      }
+      return;
+    }
+    case 'auction-bid': {
+      const input = document.getElementById('auction-amount');
+      const raw = input?.value.trim() ?? '';
+      const amount = Number(raw);
+      if (!input || !raw || !Number.isInteger(amount) || amount <= 0) {
+        showToast('Wpisz kwotę — liczbę całkowitą większą od zera.', 'error');
+        input?.focus();
+        return;
+      }
+      const result = auctionBid(state, amount);
+      if (!result.ok) {
+        showToast(result.error, 'error');
+        input.focus();
+        input.select?.();
+        return;
+      }
+      commitAndShowStage();
+      const text = auctionToast(result);
+      if (text) showToast(text);
+      return;
+    }
+    case 'auction-pass': {
+      const result = auctionPass(state);
+      if (!result.ok) {
+        showToast(result.error, 'error');
+        return;
+      }
+      commitAndShowStage();
+      const text = auctionToast(result);
+      if (text) showToast(text);
       return;
     }
     case 'end-turn': {
@@ -2124,6 +2240,14 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && activeOverlay) {
     event.preventDefault();
     closeOverlay();
+    return;
+  }
+  if (event.key === 'Enter' && event.target instanceof Element && event.target.id === 'auction-amount') {
+    event.preventDefault();
+    handleAction('auction-bid', event.target).catch((error) => {
+      console.error('Błąd akcji:', error);
+      showToast('Coś poszło nie tak. Spróbuj jeszcze raz.', 'error');
+    });
   }
 });
 

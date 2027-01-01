@@ -14,7 +14,7 @@ import {
   MAX_PLAYERS,
   PLAYER_CARDS,
   formatMoney,
-} from './data.js?v=20270101a';
+} from './data.js?v=20270101b';
 
 const MANAGED_PHASES = ['await_move', 'await_end'];
 
@@ -42,6 +42,7 @@ export function createLobbyState() {
     pendingPurchase: null,
     pendingPayment: null,
     pendingUtility: null,
+    auction: null,
     decks: { chance: [], community: [] },
     deckIndexes: { chance: 0, community: 0 },
     log: [],
@@ -102,6 +103,7 @@ function clearPending(state) {
   state.pendingPurchase = null;
   state.pendingPayment = null;
   state.pendingUtility = null;
+  state.auction = null;
 }
 
 function shuffle(list, rng) {
@@ -568,12 +570,140 @@ export function declinePurchase(state) {
   const player = currentPlayer(state);
   const field = FIELD_BY_INDEX.get(state.pendingPurchase);
   if (!field) return fail('Brak pola do kupienia.');
-  addLog(state, `${player.name} nie kupuje pola ${field.name}.`, {
+
+  clearPending(state);
+  const startIndex = state.players.findIndex((candidate) => candidate.id === state.currentPlayerId);
+  const order = [];
+  for (let step = 0; step < state.players.length; step += 1) {
+    const candidate = state.players[(startIndex + step + state.players.length) % state.players.length];
+    if (candidate?.active) order.push(candidate.id);
+  }
+  state.auction = {
+    fieldIndex: field.index,
+    order,
+    index: 0,
+    highestBid: 0,
+    highestBidderId: null,
+    passed: [],
+  };
+  state.phase = 'await_auction';
+  const first = getPlayer(state, order[0]);
+  addLog(state, `${player.name} nie kupuje pola ${field.name}. Licytacja: pierwszy licytuje ${first.name}.`, {
     kind: 'info',
     playerId: player.id,
   });
+  return ok({ action: 'auction-start', field, bidder: first });
+}
+
+// ---------------------------------------------------------------------------
+// Licytacja pola (gdy gracz nie kupi pola od razu)
+// ---------------------------------------------------------------------------
+
+export function currentBidder(state) {
+  if (!state.auction) return null;
+  return getPlayer(state, state.auction.order[state.auction.index]);
+}
+
+function auctionRemaining(auction) {
+  return auction.order.filter((id) => !auction.passed.includes(id));
+}
+
+function nextBidderIndex(auction) {
+  const count = auction.order.length;
+  for (let step = 1; step <= count; step += 1) {
+    const candidate = (auction.index + step) % count;
+    if (!auction.passed.includes(auction.order[candidate])) return candidate;
+  }
+  return -1;
+}
+
+function finishAuction(state, winner = null, price = 0) {
+  const auction = state.auction;
+  const field = auction ? FIELD_BY_INDEX.get(auction.fieldIndex) : null;
+  if (field && winner) {
+    winner.balance -= price;
+    state.ownership[field.index] = { ownerId: winner.id, houses: 0, mortgaged: false };
+    addLog(state, `${winner.name} wygrywa licytację pola ${field.name} za ${formatMoney(price)}.`, {
+      kind: 'buy',
+      amount: -price,
+      playerId: winner.id,
+    });
+  } else if (field) {
+    addLog(state, `Nikt nie kupuje pola ${field.name}.`, { kind: 'info' });
+  }
   finishAction(state);
-  return ok();
+  return winner
+    ? ok({ action: 'auction-won', field, winner, price })
+    : ok({ action: 'auction-unsold', field });
+}
+
+function afterAuctionStep(state) {
+  const auction = state.auction;
+  const remaining = auctionRemaining(auction);
+  if (remaining.length === 0) return finishAuction(state);
+  if (remaining.length === 1 && auction.highestBidderId === remaining[0]) {
+    return finishAuction(state, getPlayer(state, remaining[0]), auction.highestBid);
+  }
+  const nextIndex = nextBidderIndex(auction);
+  if (nextIndex < 0) {
+    return finishAuction(state, auction.highestBidderId ? getPlayer(state, auction.highestBidderId) : null, auction.highestBid);
+  }
+  auction.index = nextIndex;
+  return ok({ action: 'auction-continue' });
+}
+
+export function auctionBid(state, amount) {
+  if (state.status !== 'playing' || state.phase !== 'await_auction' || !state.auction) {
+    return fail('Teraz nie ma licytacji.');
+  }
+  const auction = state.auction;
+  const bidder = currentBidder(state);
+  const field = FIELD_BY_INDEX.get(auction.fieldIndex);
+  if (!bidder || !field) return fail('Brak danych licytacji.');
+
+  const value = Number(amount);
+  const minimum = auction.highestBid + 1;
+  if (!Number.isInteger(value) || value <= 0 || value > 100000) {
+    return fail('Wpisz kwotę — liczbę całkowitą większą od zera.');
+  }
+  if (value < minimum) {
+    return fail(`Minimalna oferta to ${formatMoney(minimum)}.`);
+  }
+  if (value > bidder.balance) {
+    return fail(`Brakuje ${formatMoney(value - bidder.balance)}. ${bidder.name} ma ${formatMoney(bidder.balance)}.`);
+  }
+
+  auction.highestBid = value;
+  auction.highestBidderId = bidder.id;
+  addLog(state, `${bidder.name} licytuje pole ${field.name} za ${formatMoney(value)}.`, {
+    kind: 'bid',
+    amount: value,
+    playerId: bidder.id,
+  });
+  const step = afterAuctionStep(state);
+  if (step.action === 'auction-won' || step.action === 'auction-unsold') return step;
+  return ok({ action: 'auction-bid', amount: value, bidder });
+}
+
+export function auctionPass(state) {
+  if (state.status !== 'playing' || state.phase !== 'await_auction' || !state.auction) {
+    return fail('Teraz nie ma licytacji.');
+  }
+  const auction = state.auction;
+  const bidder = currentBidder(state);
+  const field = FIELD_BY_INDEX.get(auction.fieldIndex);
+  if (!bidder || !field) return fail('Brak danych licytacji.');
+  if (auction.highestBidderId === bidder.id) {
+    return fail('Najwyższa oferta nie może się wycofać.');
+  }
+  if (!auction.passed.includes(bidder.id)) auction.passed.push(bidder.id);
+  addLog(state, `${bidder.name} wycofuje się z licytacji pola ${field.name}.`, {
+    kind: 'info',
+    playerId: bidder.id,
+  });
+  const step = afterAuctionStep(state);
+  if (step.action === 'auction-won' || step.action === 'auction-unsold') return step;
+  return ok({ action: 'auction-pass' });
 }
 
 export function endTurnAction(state) {

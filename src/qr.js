@@ -1,7 +1,7 @@
 // Generowanie QR w SVG przez lokalnie skopiowaną bibliotekę qrcode-generator.
 // Skrypt vendor/qrcode.js udostępnia globalną funkcję window.qrcode.
 
-import { fieldPayload, playerPayload } from './codes.js?v=20270101a';
+import { fieldPayload, playerPayload } from './codes.js?v=20270101b';
 
 const cache = new Map();
 

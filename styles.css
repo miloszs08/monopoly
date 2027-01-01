@@ -1831,6 +1831,72 @@ button.brand {
   border-color: var(--gold);
 }
 
+.auction-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(244, 238, 223, 0.14);
+  border-radius: 20px;
+  background: rgba(244, 238, 223, 0.07);
+}
+
+.auction-box__who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.auction-box__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 120px;
+  gap: 2px;
+}
+
+.auction-box__name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: #fffaf0;
+}
+
+.auction-box__cash {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: rgba(244, 238, 223, 0.62);
+}
+
+.auction-box__highest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.auction-box__highest strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--gold);
+}
+
+.auction-box__row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.auction-box__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.auction-box__buttons .btn {
+  flex: 1 1 150px;
+}
+
 .stage--danger .btn--primary {
   background: var(--gold);
   color: var(--ink);
